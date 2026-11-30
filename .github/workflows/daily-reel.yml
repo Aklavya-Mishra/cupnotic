@@ -26,14 +26,14 @@ concurrency:
 jobs:
   post:
     runs-on: ubuntu-latest
-    # long enough to sleep up to MAX_WAIT_MIN before posting
-    timeout-minutes: 330
+    # long enough to sleep up to MAX_WAIT_MIN before posting (GitHub max is 360)
+    timeout-minutes: 358
     env:
       # scheduled runs have no inputs, so they always post
       MODE: ${{ inputs.mode || 'post' }}
       TARGET_UTC: "13:47"     # 19:17 IST
-      LATE_GRACE_MIN: "45"    # scheduled run starting after 20:02 IST skips the day
-      MAX_WAIT_MIN: "290"     # earlier runs exit; a later trigger takes over
+      LATE_GRACE_MIN: "300"   # late runs still post until 18:47 UTC (00:17 IST); 12h gap check blocks dupes
+      MAX_WAIT_MIN: "350"     # runs from ~07:57 UTC sleep to target; earlier ones exit
     steps:
       - name: Wait for post time
         id: gate
