@@ -91,4 +91,9 @@ jobs:
           # posted reels are deleted by the script; stage those deletions too
           git add -A cupnotic_reels
           git diff --cached --quiet || git commit -m "chore: mark reel posted, remove its media [skip ci]"
-          git push
+          # main may have moved while this run slept; rebase so the record is not lost
+          for i in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          exit 1
