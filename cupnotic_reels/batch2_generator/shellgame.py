@@ -719,7 +719,7 @@ def make_video(name, handle, out_dir, seed, crf=20):
     paste_c(bg, fit_text(P["title"], FONT_BOLD, 104, th["ink"], shadow=not light_bg), W / 2, 340)
     paste_c(bg, fit_text(P["sub"], FONT_BOLD, 46, th["sub"], maxw=940, shadow=not light_bg), W / 2, 428)
     if P.get("badge", True) and mode != "count":  # a move count would give the count puzzle away
-        paste_c(bg, badge_sprite(f"{len(pz.moves)} MOVES", th), W / 2, 478)
+        paste_c(bg, badge_sprite(P.get("badge_text", "{moves} MOVES").format(moves=len(pz.moves)), th), W / 2, 478)
     if handle:  # big translucent brand watermark behind the objects
         wm = fit_text(" ".join(handle.upper().lstrip("@")), FONT_BOLD, 150, tuple(th["ink"]) + (255,), maxw=940, shadow=False)
         paste_c(bg, wm, W / 2, cy, alpha=0.13 if light_bg else 0.10)

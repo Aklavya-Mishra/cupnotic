@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-Build posts.json (the posting queue) from cupnotic_reels/captions_and_answers.txt.
+Build the posting queues from the (gitignored) caption + answer files:
+  cupnotic_reels/captions_and_answers.txt        -> posts.json   (daily reels, state in posted.json)
+  cupnotic_reels/trial_captions_and_answers.txt  -> trials.json  (trial reels, state in posted_trials.json)
 
 The "Answer:" lines are dropped so answers never reach the public caption or the repo.
 Queue order = the number at the end of each filename (strike_zone_100, golden_egg_201, ...).
@@ -15,8 +17,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REELS = "cupnotic_reels"
-SRC = ROOT / REELS / "captions_and_answers.txt"
-OUT = ROOT / "posts.json"
+QUEUES = [  # (source, queue file, state file)
+    ("captions_and_answers.txt", "posts.json", "posted.json"),
+    ("trial_captions_and_answers.txt", "trials.json", "posted_trials.json"),
+]
 
 HEADER = re.compile(r"^.+\(\s*([\w\-]+)\.mp4\s*\)\s*$")
 
@@ -40,9 +44,14 @@ def parse(text):
     return posts
 
 
-def main():
-    posts = parse(SRC.read_text(encoding="utf-8"))
-    state = ROOT / "posted.json"
+def build(src_name, out_name, state_name):
+    src = ROOT / REELS / src_name
+    if not src.exists():
+        print(f"skip {out_name}: no {src_name}")
+        return
+    posts = parse(src.read_text(encoding="utf-8"))
+    out = ROOT / out_name
+    state = ROOT / state_name
     posted = {e["id"] for e in json.loads(state.read_text(encoding="utf-8"))} if state.exists() else set()
     queue = []
     for p in posts:
@@ -57,8 +66,13 @@ def main():
         queue.append({"id": p["id"], "video": video, "cover": cover, "caption": p["caption"]})
 
     queue.sort(key=lambda q: int(re.search(r"(\d+)$", q["id"]).group(1)))
-    OUT.write_text(json.dumps(queue, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"wrote {len(queue)} posts to {OUT.name}")
+    out.write_text(json.dumps(queue, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"wrote {len(queue)} posts to {out.name}")
+
+
+def main():
+    for q in QUEUES:
+        build(*q)
 
 
 if __name__ == "__main__":

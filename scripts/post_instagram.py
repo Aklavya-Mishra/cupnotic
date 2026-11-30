@@ -17,6 +17,11 @@ Env:
   python scripts/post_instagram.py            # post next reel
   python scripts/post_instagram.py --dry-run  # show what would be posted
   python scripts/post_instagram.py --verify   # full rehearsal, stops before publish
+  python scripts/post_instagram.py --trial    # post next reel from trials.json as an Instagram trial reel
+
+Trial reels are shown to non-followers first. TRIAL_GRADUATION picks what happens next:
+  SS_PERFORMANCE (default) = Instagram shares it to followers automatically if it performs well
+  MANUAL                   = stays a trial until you share it from the Instagram app
 """
 import argparse
 import json
@@ -31,20 +36,24 @@ import requests
 ROOT = Path(__file__).resolve().parent.parent
 QUEUE = ROOT / "posts.json"
 STATE = ROOT / "posted.json"
+TRIAL_QUEUE = ROOT / "trials.json"
+TRIAL_STATE = ROOT / "posted_trials.json"
 
 POLL_EVERY_S = 10
 POLL_TIMEOUT_S = 15 * 60
 # skip the run if the account already posted recently (e.g. a manual post from the app)
 MIN_GAP_HOURS = float(os.environ.get("MIN_GAP_HOURS", "12"))
+# trial reels only check their own history: at most one trial per this many hours
+MIN_TRIAL_GAP_HOURS = float(os.environ.get("MIN_TRIAL_GAP_HOURS", "30"))
 
 
 def load(path, default):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
 
 
-def next_post():
-    queue = load(QUEUE, [])
-    done = {p["id"] for p in load(STATE, [])}
+def next_post(queue_path, state_path):
+    queue = load(queue_path, [])
+    done = {p["id"] for p in load(state_path, [])}
     return next((p for p in queue if p["id"] not in done), None), len(queue) - len(done)
 
 
@@ -62,30 +71,46 @@ def check(resp):
 
 
 def hours_since_last_post(ig_user, token, ver):
-    """Hours since the newest post on the account (any source, incl. manual), or None."""
+    """Hours since the newest regular post on the account (any source, incl. manual), or None.
+    Trial reels we posted are ignored, so a trial never blocks the daily reel."""
+    trial_ids = {e.get("media_id") for e in load(TRIAL_STATE, [])}
     data = check(requests.get(f"https://graph.facebook.com/{ver}/{ig_user}/media", params={
-        "fields": "timestamp", "limit": 1, "access_token": token}, timeout=30)).get("data", [])
+        "fields": "id,timestamp", "limit": 10, "access_token": token}, timeout=30)).get("data", [])
+    data = [d for d in data if d["id"] not in trial_ids]
     if not data:
         return None
     last = datetime.strptime(data[0]["timestamp"], "%Y-%m-%dT%H:%M:%S%z")
     return (datetime.now(timezone.utc) - last).total_seconds() / 3600
 
 
-def prepare_container(post, ig_user, token, ver, base_url):
-    """Create container, upload video, wait until FINISHED. Returns container id."""
+def hours_since_last_trial():
+    state = load(TRIAL_STATE, [])
+    if not state:
+        return None
+    last = datetime.fromisoformat(state[-1]["posted_at"])
+    return (datetime.now(timezone.utc) - last).total_seconds() / 3600
+
+
+def prepare_container(post, ig_user, token, ver, base_url, trial=None):
+    """Create container, upload video, wait until FINISHED. Returns container id.
+    trial: None for a normal reel, or a graduation strategy (SS_PERFORMANCE / MANUAL) for a trial reel."""
     graph = f"https://graph.facebook.com/{ver}"
     video = ROOT / post["video"]
     cover_url = base_url.rstrip("/") + "/" + post["cover"]
 
     # 1. create container
-    container = check(requests.post(f"{graph}/{ig_user}/media", data={
+    params = {
         "media_type": "REELS",
         "upload_type": "resumable",
         "caption": post["caption"],
         "cover_url": cover_url,
-        "share_to_feed": "true",
         "access_token": token,
-    }, timeout=60))["id"]
+    }
+    if trial:
+        params["trial_params"] = json.dumps({"graduation_strategy": trial})
+    else:
+        params["share_to_feed"] = "true"
+    container = check(requests.post(f"{graph}/{ig_user}/media", data=params, timeout=60))["id"]
     print(f"container {container}")
 
     # 2. upload video bytes
@@ -115,7 +140,7 @@ def prepare_container(post, ig_user, token, ver, base_url):
     return container
 
 
-def publish(post, ig_user, token, ver, base_url, verify=False):
+def publish(post, ig_user, token, ver, base_url, verify=False, trial=None):
     graph = f"https://graph.facebook.com/{ver}"
 
     if verify:
@@ -128,7 +153,7 @@ def publish(post, ig_user, token, ver, base_url, verify=False):
     # steps 1-3 retry with a fresh container: Meta's upload endpoint fails transiently
     for attempt in range(1, UPLOAD_ATTEMPTS + 1):
         try:
-            container = prepare_container(post, ig_user, token, ver, base_url)
+            container = prepare_container(post, ig_user, token, ver, base_url, trial)
             break
         except (ApiError, requests.RequestException) as e:
             print(f"attempt {attempt}/{UPLOAD_ATTEMPTS} failed: {e}")
@@ -161,12 +186,18 @@ def main():
                     help="run every API step except media_publish; nothing goes live")
     ap.add_argument("--force", action="store_true",
                     help=f"post even if the account posted within the last {MIN_GAP_HOURS}h")
+    ap.add_argument("--trial", action="store_true",
+                    help="post the next reel from trials.json as an Instagram trial reel")
     args = ap.parse_args()
+    queue_path, state_path = (TRIAL_QUEUE, TRIAL_STATE) if args.trial else (QUEUE, STATE)
+    trial = os.environ.get("TRIAL_GRADUATION", "SS_PERFORMANCE").upper() if args.trial else None
+    if trial not in (None, "SS_PERFORMANCE", "MANUAL"):
+        sys.exit(f"TRIAL_GRADUATION must be SS_PERFORMANCE or MANUAL, got {trial}")
 
-    post, remaining = next_post()
+    post, remaining = next_post(queue_path, state_path)
     if not post:
         sys.exit("queue empty: add reels and rerun scripts/build_queue.py")
-    print(f"next: {post['id']} ({remaining} left incl. this one)")
+    print(f"next{' TRIAL (' + trial + ')' if trial else ''}: {post['id']} ({remaining} left incl. this one)")
 
     if args.dry_run:
         print(json.dumps(post, indent=2, ensure_ascii=False))
@@ -180,32 +211,39 @@ def main():
     ver = os.environ.get("GRAPH_API_VERSION", "v23.0")
 
     if not args.force:
-        gap = hours_since_last_post(env["IG_USER_ID"], env["IG_ACCESS_TOKEN"], ver)
-        print(f"last post on account: {'none' if gap is None else f'{gap:.1f}h ago'}")
+        if trial:
+            gap, limit, what = hours_since_last_trial(), MIN_TRIAL_GAP_HOURS, "last trial reel"
+        else:
+            gap = hours_since_last_post(env["IG_USER_ID"], env["IG_ACCESS_TOKEN"], ver)
+            limit, what = MIN_GAP_HOURS, "last post on account"
+        print(f"{what}: {'none' if gap is None else f'{gap:.1f}h ago'}")
         if args.verify:
-            if gap is not None and gap < MIN_GAP_HOURS:
+            if gap is not None and gap < limit:
                 print("(a real post run would SKIP now)")
-        elif gap is not None and gap < MIN_GAP_HOURS:
-            print(f"SKIP: account posted {gap:.1f}h ago (< {MIN_GAP_HOURS}h). Use --force to override.")
+        elif gap is not None and gap < limit:
+            print(f"SKIP: {what} was {gap:.1f}h ago (< {limit}h). Use --force to override.")
             return
 
     media_id, link = publish(post, env["IG_USER_ID"], env["IG_ACCESS_TOKEN"], ver,
-                             env["MEDIA_BASE_URL"], verify=args.verify)
+                             env["MEDIA_BASE_URL"], verify=args.verify, trial=trial)
     if args.verify:
         return
 
-    state = load(STATE, [])
-    state.append({"id": post["id"], "media_id": media_id, "permalink": link,
-                  "posted_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
-    STATE.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
-    prune_posted()
+    state = load(state_path, [])
+    entry = {"id": post["id"], "media_id": media_id, "permalink": link,
+             "posted_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    if trial:
+        entry["trial"] = trial
+    state.append(entry)
+    state_path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    prune_posted(queue_path, state_path)
 
 
-def prune_posted():
-    """Delete video + cover of every reel in posted.json; they are live on Instagram now.
+def prune_posted(queue_path=QUEUE, state_path=STATE):
+    """Delete video + cover of every reel in the state file; they are live on Instagram now.
     Instagram already fetched the cover (sha-pinned URL) before publish, so this is safe."""
-    queue = {p["id"]: p for p in load(QUEUE, [])}
-    for entry in load(STATE, []):
+    queue = {p["id"]: p for p in load(queue_path, [])}
+    for entry in load(state_path, []):
         post = queue.get(entry["id"])
         if not post:
             continue

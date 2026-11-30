@@ -1,0 +1,104 @@
+name: Trial reel
+
+# Posts the next reel from trials.json as an Instagram *trial* reel (shown to non-followers first)
+# on Tuesday, Thursday and Saturday at 12:30 IST. That is 6h45m before the daily reel (19:17 IST),
+# so the two never compete for the same audience session, and the trial days are spread evenly.
+# SS_PERFORMANCE: Instagram shares a trial with followers by itself if it does well.
+
+on:
+  schedule:
+    # Target: 07:00 UTC = 12:30 IST, Tue/Thu/Sat. GitHub cron can start hours late, so several
+    # early triggers fire; each sleeps until the target. Duplicates are blocked by concurrency
+    # and the 30h trial gap check in the script.
+    - cron: "13 1,3,5,7,9 * * 2,4,6"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run = show next trial reel | verify = upload but do not publish | post = publish for real"
+        type: choice
+        options: [dry-run, verify, post]
+        default: dry-run
+      graduation:
+        description: "SS_PERFORMANCE = auto-share to followers if it performs well | MANUAL = you share it from the app"
+        type: choice
+        options: [SS_PERFORMANCE, MANUAL]
+        default: SS_PERFORMANCE
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trial-reel
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    env:
+      MODE: ${{ inputs.mode || 'post' }}
+      TRIAL_GRADUATION: ${{ inputs.graduation || vars.TRIAL_GRADUATION || 'SS_PERFORMANCE' }}
+      TARGET_UTC: "07:00"     # 12:30 IST
+      LATE_GRACE_MIN: "300"   # late runs still post until 12:00 UTC (17:30 IST)
+      MAX_WAIT_MIN: "350"
+    steps:
+      - name: Wait for post time
+        id: gate
+        if: ${{ github.event_name == 'schedule' }}
+        run: |
+          now=$(date -u +%s)
+          target=$(date -u -d "today $TARGET_UTC" +%s)
+          wait=$(( target - now ))
+          if [ "$wait" -gt $(( MAX_WAIT_MIN * 60 )) ]; then
+            echo "Too early ($((wait / 60)) min to target). A later trigger will post."
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$wait" -lt $(( -LATE_GRACE_MIN * 60 )) ]; then
+            echo "Too late ($(( -wait / 60 )) min past target). Skipping; trial stays queued for the next trial day."
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$wait" -gt 0 ]; then
+            echo "Sleeping $((wait / 60)) min until $TARGET_UTC UTC"
+            sleep "$wait"
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+      - if: ${{ steps.gate.outputs.go != 'false' }}
+        uses: actions/checkout@v5
+
+      - if: ${{ steps.gate.outputs.go != 'false' }}
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - if: ${{ steps.gate.outputs.go != 'false' }}
+        run: pip install requests==2.32.3
+
+      - name: Run trial (${{ env.MODE }})
+        if: ${{ steps.gate.outputs.go != 'false' }}
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION || 'v23.0' }}
+          MEDIA_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
+        run: |
+          case "$MODE" in
+            dry-run) python scripts/post_instagram.py --trial --dry-run ;;
+            verify)  python scripts/post_instagram.py --trial --verify ;;
+            post)    python scripts/post_instagram.py --trial ;;
+            *) echo "unknown mode $MODE"; exit 1 ;;
+          esac
+
+      - name: Record posted trial reel
+        if: ${{ env.MODE == 'post' && steps.gate.outputs.go != 'false' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -f posted_trials.json ] && git add posted_trials.json
+          git add -A cupnotic_reels
+          git diff --cached --quiet || git commit -m "chore: mark trial reel posted, remove its media [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          exit 1
