@@ -1,0 +1,109 @@
+name: Merge reel
+
+# Posts the next reel from merges.json every day at 12:30 IST, 6h47m before the daily puzzle (19:17 IST).
+# GitHub cron is best-effort and can start hours late, so several triggers fire; early ones sleep until
+# the target, ones past the window skip. Duplicates are blocked by concurrency and the 16h gap check.
+# For an exact time, trigger workflow_dispatch with mode=post at 07:00 UTC from an external scheduler.
+
+on:
+  schedule:
+    - cron: "13 1,2,3,4,5,6,7,8,9 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run = show next merge reel | verify = upload but do not publish | post = publish for real"
+        type: choice
+        options: [dry-run, verify, post]
+        default: dry-run
+
+permissions:
+  contents: write
+
+concurrency:
+  group: merge-reel
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    # long enough to sleep up to MAX_WAIT_MIN before posting (GitHub max is 360)
+    timeout-minutes: 358
+    env:
+      # scheduled runs have no inputs, so they always post
+      MODE: ${{ inputs.mode || 'post' }}
+      START_DATE: "2026-12-05"  # UTC date of the first real post; earlier post runs skip
+      TARGET_UTC: "07:00"     # 12:30 IST
+      LATE_GRACE_MIN: "240"   # late runs still post until 11:00 UTC (16:30 IST)
+      MAX_WAIT_MIN: "350"     # runs from ~01:10 UTC sleep to target
+    steps:
+      - name: Wait for post time
+        id: gate
+        run: |
+          if [ "$MODE" = post ] && [[ "$(date -u +%F)" < "$START_DATE" ]]; then
+            echo "Posting starts $START_DATE. Skipping."
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # manual and cron-job.org runs start straight away
+          if [ "$GITHUB_EVENT_NAME" != schedule ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          now=$(date -u +%s)
+          target=$(date -u -d "today $TARGET_UTC" +%s)
+          wait=$(( target - now ))
+          if [ "$wait" -gt $(( MAX_WAIT_MIN * 60 )) ]; then
+            echo "Too early ($((wait / 60)) min to target). A later trigger will post."
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$wait" -lt $(( -LATE_GRACE_MIN * 60 )) ]; then
+            echo "Too late ($(( -wait / 60 )) min past target). Skipping; reel stays queued for tomorrow."
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$wait" -gt 0 ]; then
+            echo "Sleeping $((wait / 60)) min until $TARGET_UTC UTC"
+            sleep "$wait"
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+      - if: ${{ steps.gate.outputs.go != 'false' }}
+        uses: actions/checkout@v5
+        with:
+          ref: main  # latest posting records; the triggering commit can be hours old after waiting
+
+      - if: ${{ steps.gate.outputs.go != 'false' }}
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - if: ${{ steps.gate.outputs.go != 'false' }}
+        run: pip install requests==2.32.3
+
+      - name: Run (${{ env.MODE }})
+        if: ${{ steps.gate.outputs.go != 'false' }}
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION || 'v23.0' }}
+          MEDIA_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
+        run: |
+          case "$MODE" in
+            dry-run) python scripts/post_instagram.py --merge --dry-run ;;
+            verify)  python scripts/post_instagram.py --merge --verify ;;
+            post)    python scripts/post_instagram.py --merge ;;
+            *) echo "unknown mode $MODE"; exit 1 ;;
+          esac
+
+      - name: Record posted merge reel
+        if: ${{ env.MODE == 'post' && steps.gate.outputs.go != 'false' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -f posted_merges.json ] && git add posted_merges.json
+          # posted reels are deleted by the script; stage those deletions too
+          git add -A merge_reels
+          git diff --cached --quiet || git commit -m "chore: mark merge reel posted, remove its media [skip ci]"
+          # main may have moved while this run slept; rebase so the record is not lost
+          for i in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          exit 1

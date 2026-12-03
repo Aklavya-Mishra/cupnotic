@@ -17,6 +17,7 @@ Env:
   python scripts/post_instagram.py            # post next reel
   python scripts/post_instagram.py --dry-run  # show what would be posted
   python scripts/post_instagram.py --verify   # full rehearsal, stops before publish
+  python scripts/post_instagram.py --merge    # post next merge reel from merges.json
   python scripts/post_instagram.py --trial    # post next reel from trials.json as an Instagram trial reel
 
 Trial reels are shown to non-followers first. TRIAL_GRADUATION picks what happens next:
@@ -38,6 +39,8 @@ QUEUE = ROOT / "posts.json"
 STATE = ROOT / "posted.json"
 TRIAL_QUEUE = ROOT / "trials.json"
 TRIAL_STATE = ROOT / "posted_trials.json"
+MERGE_QUEUE = ROOT / "merges.json"
+MERGE_STATE = ROOT / "posted_merges.json"
 
 POLL_EVERY_S = 10
 POLL_TIMEOUT_S = 15 * 60
@@ -45,6 +48,8 @@ POLL_TIMEOUT_S = 15 * 60
 MIN_GAP_HOURS = float(os.environ.get("MIN_GAP_HOURS", "12"))
 # trial reels only check their own history: at most one trial per this many hours
 MIN_TRIAL_GAP_HOURS = float(os.environ.get("MIN_TRIAL_GAP_HOURS", "30"))
+# merge reels also only check their own history: at most one a day
+MIN_MERGE_GAP_HOURS = float(os.environ.get("MIN_MERGE_GAP_HOURS", "16"))
 
 
 def load(path, default):
@@ -72,19 +77,19 @@ def check(resp):
 
 def hours_since_last_post(ig_user, token, ver):
     """Hours since the newest regular post on the account (any source, incl. manual), or None.
-    Trial reels we posted are ignored, so a trial never blocks the daily reel."""
-    trial_ids = {e.get("media_id") for e in load(TRIAL_STATE, [])}
+    Trial and merge reels we posted are ignored, so they never block the daily reel."""
+    ignored = {e.get("media_id") for path in (TRIAL_STATE, MERGE_STATE) for e in load(path, [])}
     data = check(requests.get(f"https://graph.facebook.com/{ver}/{ig_user}/media", params={
-        "fields": "id,timestamp", "limit": 10, "access_token": token}, timeout=30)).get("data", [])
-    data = [d for d in data if d["id"] not in trial_ids]
+        "fields": "id,timestamp", "limit": 25, "access_token": token}, timeout=30)).get("data", [])
+    data = [d for d in data if d["id"] not in ignored]
     if not data:
         return None
     last = datetime.strptime(data[0]["timestamp"], "%Y-%m-%dT%H:%M:%S%z")
     return (datetime.now(timezone.utc) - last).total_seconds() / 3600
 
 
-def hours_since_last_trial():
-    state = load(TRIAL_STATE, [])
+def hours_since_recorded(state_path):
+    state = load(state_path, [])
     if not state:
         return None
     last = datetime.fromisoformat(state[-1]["posted_at"])
@@ -188,13 +193,20 @@ def main():
                     help=f"post even if the account posted within the last {MIN_GAP_HOURS}h")
     ap.add_argument("--trial", action="store_true",
                     help="post the next reel from trials.json as an Instagram trial reel")
+    ap.add_argument("--merge", action="store_true", help="post the next reel from merges.json")
     args = ap.parse_args()
-    queue_path, state_path = (TRIAL_QUEUE, TRIAL_STATE) if args.trial else (QUEUE, STATE)
+    if args.trial and args.merge:
+        sys.exit("use --trial or --merge, not both")
+    queue_path, state_path = ((TRIAL_QUEUE, TRIAL_STATE) if args.trial else
+                              (MERGE_QUEUE, MERGE_STATE) if args.merge else (QUEUE, STATE))
     trial = os.environ.get("TRIAL_GRADUATION", "SS_PERFORMANCE").upper() if args.trial else None
     if trial not in (None, "SS_PERFORMANCE", "MANUAL"):
         sys.exit(f"TRIAL_GRADUATION must be SS_PERFORMANCE or MANUAL, got {trial}")
 
     post, remaining = next_post(queue_path, state_path)
+    if not post and args.merge:
+        print("merge queue empty: nothing to post")
+        return
     if not post:
         sys.exit("queue empty: add reels and rerun scripts/build_queue.py")
     print(f"next{' TRIAL (' + trial + ')' if trial else ''}: {post['id']} ({remaining} left incl. this one)")
@@ -212,7 +224,9 @@ def main():
 
     if not args.force:
         if trial:
-            gap, limit, what = hours_since_last_trial(), MIN_TRIAL_GAP_HOURS, "last trial reel"
+            gap, limit, what = hours_since_recorded(TRIAL_STATE), MIN_TRIAL_GAP_HOURS, "last trial reel"
+        elif args.merge:
+            gap, limit, what = hours_since_recorded(MERGE_STATE), MIN_MERGE_GAP_HOURS, "last merge reel"
         else:
             gap = hours_since_last_post(env["IG_USER_ID"], env["IG_ACCESS_TOKEN"], ver)
             limit, what = MIN_GAP_HOURS, "last post on account"

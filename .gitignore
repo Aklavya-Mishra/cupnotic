@@ -2,3 +2,9 @@
 cupnotic_reels/captions_and_answers.txt
 __pycache__/
 cupnotic_reels/trial_captions_and_answers.txt
+
+# local merge reel drafts; only media/ and the generator are tracked
+merge_reels/*.mp4
+merge_reels/preview/
+merge_reels/music_src/
+merge_reels/_*

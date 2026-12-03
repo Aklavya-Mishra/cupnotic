@@ -58,6 +58,8 @@ jobs:
 
       - if: ${{ steps.gate.outputs.go != 'false' }}
         uses: actions/checkout@v5
+        with:
+          ref: main  # latest posting records; the triggering commit can be hours old after waiting
 
       - if: ${{ steps.gate.outputs.go != 'false' }}
         uses: actions/setup-python@v6
