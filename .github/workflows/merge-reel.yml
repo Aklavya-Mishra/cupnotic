@@ -31,7 +31,7 @@ jobs:
     env:
       # scheduled runs have no inputs, so they always post
       MODE: ${{ inputs.mode || 'post' }}
-      START_DATE: "2026-12-05"  # UTC date of the first real post; earlier post runs skip
+      START_DATE: "2026-12-04"  # UTC date of the first real post; earlier post runs skip
       TARGET_UTC: "07:00"     # 12:30 IST
       LATE_GRACE_MIN: "240"   # late runs still post until 11:00 UTC (16:30 IST)
       MAX_WAIT_MIN: "350"     # runs from ~01:10 UTC sleep to target
