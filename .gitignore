@@ -15,3 +15,6 @@ insights.csv
 
 # new format test reels: renders and answers stay local
 new_formats/out/
+
+# comment reply bot answers: stored as the REPLY_ANSWERS secret, never committed
+reply_answers.json

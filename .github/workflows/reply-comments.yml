@@ -1,0 +1,63 @@
+name: Reply to comments
+
+# Replies "correct" / "nope" to new comments on recent reels (scripts/reply_comments.py).
+# Main trigger: cron-job.org calls workflow_dispatch every minute, so replies land in ~1-3 min.
+# The schedule below is only a fallback: GitHub cron is best-effort and can run hours late.
+# No state is stored: a comment the account already replied to is skipped, so reruns are safe.
+# The repo is public: the script logs counts only, never comment text or usernames.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run = decide replies, post nothing | reply = post replies"
+        type: choice
+        options: [reply, dry-run]
+        default: reply
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reply-comments
+  cancel-in-progress: false
+
+jobs:
+  reply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      MODE: ${{ inputs.mode || 'reply' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          sparse-checkout: |
+            scripts
+            posted.json
+            posted_trials.json
+            posted_merges.json
+            posted_races.json
+            posted_survives.json
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - run: pip install requests==2.32.3
+
+      - name: Reply (${{ env.MODE }})
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          REPLY_ANSWERS: ${{ secrets.REPLY_ANSWERS }}
+          GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION || 'v23.0' }}
+        run: |
+          if [ "$MODE" = dry-run ]; then
+            python scripts/reply_comments.py --dry-run
+          else
+            python scripts/reply_comments.py
+          fi
