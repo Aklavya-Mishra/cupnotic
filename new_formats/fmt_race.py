@@ -29,6 +29,10 @@ THEMES = {
                 ("WATER", "🛶 ⛵ 🚤 🛥️ ⛴️ 🛳️ 🚢"), ("AIR", "🪁 🎈 🪂 🚁 🛩️ ✈️ 🚀")], "RAIL", "ROAD"),
     "subjects": ("PICK YOUR SUBJECT", [("MATHS", "➕ ➗ 🔢 📐 🧮 💯 🏆"), ("SCIENCE", "🧪 🔬 🧬 ⚗️ 🔭 🚀 🌌"),
                 ("ENGLISH", "✏️ 📝 📖 📚 🖋️ 📜 🎭"), ("HISTORY", "🏺 🗿 ⚔️ 🏰 🏯 👑 🏛️")], "MATHS", "SCIENCE"),
+    "weekend": ("PICK YOUR WEEKEND", [("MOVIES", "🎟️ 🍿 🥤 📽️ 🎬 🎥 🏆"), ("PARTY", "🎈 🎉 🍕 🎶 🪩 🎆 🥳"),
+                ("SLEEP", "💤 😴 🛏️ 🌙 ⭐ 🌌 🦥"), ("TRIP", "🎒 🗺️ 🚗 ⛺ 🏕️ 🏔️ 🌄")], "SLEEP", "PARTY"),
+    "superpower": ("PICK YOUR SUPERPOWER", [("FLYING", "🪶 🐦 🎈 🪂 🚁 ✈️ 🚀"), ("INVISIBLE", "👀 🫥 👻 🌫️ 🪄 🎩 🦄"),
+                ("STRENGTH", "💪 🥊 🏋️ 🦍 🦏 🐘 🦖"), ("TIME TRAVEL", "🕐 ⏳ 🕰️ 🏺 🏰 🚀 🌌")], "TIME TRAVEL", "FLYING"),
 }
 RAD = np.array([18, 24, 32, 42, 54, 69, 88], float); NL = len(RAD)
 CX = [180, 420, 660, 900]; HALF = 106; TOP, BOT = 760, 1470

@@ -17,7 +17,11 @@ REELS = [
     ("merge_507_desserts", "🍬 It was THIS close 😩\n\nWhat do you think the final form was? Tell me 👇", "a blueberry 🫐"),
     ("merge_508_fruits", "🫐 Fruit lovers may not forgive this ending.\n\nRight or wrong? Pick a side 👇", "a shrimp 🦐"),
     ("merge_509_ocean", "🦐 The shark is not the final form.\n\nSo what is? Guess before it appears 👇", "a tent ⛺"),
-    ("merge_510_buildings", "⛺ From a tent to... this?\n\nWhat should the next theme be? Best comment gets made 👇", None),
+    ("merge_510_buildings", "⛺ From a tent to... this?\n\nGuess the final form before it appears 👇", "a pencil ✏️"),
+    ("merge_511_school", "✏️ It starts with a pencil. Where does school take you?\n\nGuess the final form before it appears 👇", "a battery 🔋"),
+    ("merge_512_tech", "🔋 From a battery to... what?\n\nGuess the final form before it appears 👇", "a tiny ant 🐜"),
+    ("merge_513_bugs", "🐜 It starts with an ant. Nobody guesses the last one.\n\nWhat do you think it is? 👇", "a candle 🕯️"),
+    ("merge_514_fire", "🕯️ One candle. Seven upgrades. Where does it end?\n\nGuess the final form before it appears 👇", None),
 ]
 
 queue = []

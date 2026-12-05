@@ -19,7 +19,9 @@ THEMES = {
     "space": "🛰 ☄ 🌑 🌍 🪐 🌟 ☀ 👽", "fruits": "🫐 🍒 🍓 🍋 🍑 🍎 🍍 🍕",
     "ocean": "🦐 🦀 🐠 🐙 🐢 🐬 🦈 🧜", "evolution": "🦠 🪱 🐟 🦎 🐀 🐒 🦍 🤖",
     "buildings": "⛺ 🛖 🏠 🏫 🏢 🏟 🏰 🗿", "egg": "🥚 🐣 🐥 🐦 🦉 🦅 🦖 🍗",
-    "riches": "🪙 💵 💰 💳 💍 🏆 💎 💸", "desserts": "🍬 🍪 🍩 🧁 🍦 🍰 🍫 🦷"}
+    "riches": "🪙 💵 💰 💳 💍 🏆 💎 💸", "desserts": "🍬 🍪 🍩 🧁 🍦 🍰 🍫 🦷",
+    "school": "✏️ 📒 📚 🎒 🎓 💼 💰 🏝️", "tech": "🔋 💡 📻 📺 📱 💻 🤖 🧠",
+    "bugs": "🐜 🐞 🦋 🦎 🐍 🐊 🦖 🐉", "fire": "🕯️ 🔥 🧨 🎆 🌋 ☄️ ☀️ 🌌"}
 TEXT = "What's the final form?"
 HANDLE = "@cupnotic"
 FAIL = {"desserts"}  # these cut just before the last merge; the final form is never shown

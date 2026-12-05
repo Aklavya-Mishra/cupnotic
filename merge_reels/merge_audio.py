@@ -84,7 +84,10 @@ def norm(x, rms=.16):
     x = x * rms / (np.sqrt((act ** 2).mean()) + 1e-9); return np.tanh(x * 1.2)
 
 # publishing order; the queue id and the file names come from here
-ORDER = ["animals", "egg", "evolution", "riches", "space", "vehicles", "desserts", "fruits", "ocean", "buildings"]
+# newer themes reuse an existing sound set
+SETS.update(school=SETS["riches"], tech=SETS["space"], bugs=SETS["animals"], fire=SETS["vehicles"])
+ORDER = ["animals", "egg", "evolution", "riches", "space", "vehicles", "desserts", "fruits", "ocean", "buildings",
+         "school", "tech", "bugs", "fire"]
 
 def build(name):
     k = list(THEMES).index(name) + 1

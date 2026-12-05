@@ -24,6 +24,8 @@ RACES = [
     ("race_trips", "🏔️ Beach, Mountains, City or Village?\n\nWhere would you go right now? Pick before it starts 👇"),
     ("race_personality", "🦉 Early Bird, Night Owl, Lazy or Foodie?\n\nBe honest. Pick the one that is you 👇"),
     ("race_subjects", "📐 Maths, Science, English or History?\n\nYour favourite subject vs everyone else's. Pick one 👇"),
+    ("race_weekend", "😴 Movies, Party, Sleep or Trip?\n\nHow do you spend your weekend? Pick before it starts 👇"),
+    ("race_superpower", "🦸 Flying, Invisible, Super Strength or Time Travel?\n\nYou only get one. Pick your superpower 👇"),
 ]
 SURVIVES = [
     ("survive_countries", "🌍 12 countries. 1 ring. Only one stays inside.\n\nFind your country 👀 Who are you supporting? 👇"),
@@ -32,10 +34,11 @@ SURVIVES = [
     ("survive_drinks", "☕ Chai or Coffee? Or something else?\n\nFind your drink 👀 Only one survives 👇"),
     ("survive_panipuri", "🤤 Pani Puri, Golgappa, Puchka, Gupchup...\n\nWhat do YOU call it? Find yours and comment 👇"),
     ("survive_states", "🍲 Which state has the best food?\n\nFind your state 👀 Only one stays inside 👇"),
-    ("survive_sports", "🏏 Cricket, Football, Chess, Kabaddi fans... which sport survives?\n\nFind yours 👀 Comment it 👇"),
+    ("survive_sports", "🏏 Cricket, Football, Chess, Badminton fans... which sport survives?\n\nFind yours 👀 Comment it 👇"),
     ("survive_breakfast", "🍳 Poha, Paratha, Idli, Dosa, Maggi...\n\nWhat's the best breakfast? Find yours 👀👇"),
     ("survive_pets", "🐶 Dog people vs Cat people...\n\nFind your favourite pet 👀 Only one survives 👇"),
     ("survive_zodiac", "♍ Find your zodiac sign 👀\n\nLast one inside is the luckiest sign of 2027. Did yours make it? 👇"),
+    ("survive_sweets", "🍮 Gulab Jamun, Rasgulla, Jalebi, Kaju Katli...\n\nWhich Indian sweet survives? Find your favourite 👀👇"),
 ]
 
 

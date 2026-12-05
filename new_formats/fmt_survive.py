@@ -50,6 +50,11 @@ KINDS = {
     "pets": dict(head="BEST PET EVER?", sub="Last one inside wins. Find yours", style="emoji",
         labels=["DOG", "CAT", "RABBIT", "HAMSTER", "PARROT", "FISH", "TURTLE", "HORSE", "COW", "GOAT", "DUCK", "SNAKE"],
         codes="🐶 🐱 🐰 🐹 🦜 🐠 🐢 🐴 🐮 🐐 🦆 🐍".split(), win="CAT", run="DOG"),
+    "sweets": dict(head="BEST INDIAN SWEET?", sub="Last one inside wins. Find yours", style="text",
+        labels=["GULAB JAMUN", "RASGULLA", "JALEBI", "KAJU KATLI", "LADOO", "BARFI", "RASMALAI", "GAJAR HALWA", "KHEER",
+                "MYSORE PAK", "PEDA", "SOAN PAPDI"],
+        codes=["GULAB\nJAMUN", "RAS\nGULLA", "JALEBI", "KAJU\nKATLI", "LADOO", "BARFI", "RAS\nMALAI", "HALWA", "KHEER",
+               "MYSORE\nPAK", "PEDA", "SOAN\nPAPDI"], win="RASGULLA", run="GULAB JAMUN"),
 }
 
 def setup(kind):
