@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write races.json and survives.json (12:30 IST queues: race Tue/Thu, survive Wed/Sat).
+"""Write races.json and survives.json (12:30 IST queues: race Tue/Fri, survive Wed/Sat).
 Copies each finished render from new_formats/out/ into race_reels/media/ or survive_reels/media/.
 Captions never name the winner."""
 import json

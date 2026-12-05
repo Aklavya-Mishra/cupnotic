@@ -1,7 +1,7 @@
 name: Merge reel
 
 # Midday slot, 12:30 IST, 6h47m before the daily puzzle (19:17 IST). The IST weekday picks the queue:
-# Mon/Fri merges.json, Tue/Thu races.json, Wed/Sat survives.json, Sunday nothing (the daily puzzle still posts).
+# Mon/Thu merges.json, Tue/Fri races.json, Wed/Sat survives.json, Sunday nothing (the daily puzzle still posts).
 # Kept under the old file name so existing external triggers keep working.
 # GitHub cron is best-effort and can start hours late, so several triggers fire; early ones sleep until
 # the target, ones past the window skip. Duplicates are blocked by concurrency and the 16h gap check.

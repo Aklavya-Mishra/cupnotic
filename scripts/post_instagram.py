@@ -19,7 +19,7 @@ Env:
   python scripts/post_instagram.py --dry-run  # show what would be posted
   python scripts/post_instagram.py --verify   # full rehearsal, stops before publish
   python scripts/post_instagram.py --merge    # post next merge reel from merges.json
-  python scripts/post_instagram.py --midday   # 12:30 IST slot: merge Mon/Fri, race Tue/Thu, survive Wed/Sat, none Sun
+  python scripts/post_instagram.py --midday   # 12:30 IST slot: merge Mon/Thu, race Tue/Fri, survive Wed/Sat, none Sun
   python scripts/post_instagram.py --midday --day tue --dry-run   # preview another weekday's pick
   python scripts/post_instagram.py --trial    # post next reel from trials.json as an Instagram trial reel
 
@@ -47,7 +47,7 @@ MERGE_STATE = ROOT / "posted_merges.json"
 # 12:30 IST slot: one queue per kind, picked by the IST weekday (Mon=0). Sunday has no midday reel.
 MIDDAY = {"merge": (MERGE_QUEUE, MERGE_STATE), "race": (ROOT / "races.json", ROOT / "posted_races.json"),
           "survive": (ROOT / "survives.json", ROOT / "posted_survives.json")}
-MIDDAY_DAYS = {0: "merge", 1: "race", 2: "survive", 3: "race", 4: "merge", 5: "survive"}
+MIDDAY_DAYS = {0: "merge", 1: "race", 2: "survive", 3: "merge", 4: "race", 5: "survive"}
 DAY_NAMES = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 IST = timezone(timedelta(hours=5, minutes=30))
 
