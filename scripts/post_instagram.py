@@ -7,6 +7,7 @@ Flow (Instagram Graph API, Facebook Login flavour):
   2. POST rupload.facebook.com/ig-api-upload/{ver}/{container-id}  (video bytes from disk)
   3. poll GET /{container-id}?fields=status_code until FINISHED
   4. POST /{ig-user-id}/media_publish  creation_id=container-id
+  5. POST /{media-id}/comments (first comment) and POST /{ig-user-id}/likes; failures only warn
 
 Env:
   IG_USER_ID         Instagram professional account ID
@@ -50,6 +51,10 @@ MIN_GAP_HOURS = float(os.environ.get("MIN_GAP_HOURS", "12"))
 MIN_TRIAL_GAP_HOURS = float(os.environ.get("MIN_TRIAL_GAP_HOURS", "30"))
 # merge reels also only check their own history: at most one a day
 MIN_MERGE_GAP_HOURS = float(os.environ.get("MIN_MERGE_GAP_HOURS", "16"))
+
+# first comment posted under each new reel (needs instagram_manage_comments on the token)
+PUZZLE_COMMENT = "Comment below your answer, Sharp Eyes! 👇"
+MERGE_COMMENT = "What's the final form. Tell in comments below! 👇"
 
 
 def load(path, default):
@@ -183,6 +188,25 @@ def publish(post, ig_user, token, ver, base_url, verify=False, trial=None):
     return media_id, link
 
 
+def engage(media_id, ig_user, token, ver, comment):
+    """Post the first comment and like the reel from the account itself.
+    The reel is already live, so a failure here only prints a warning."""
+    graph = f"https://graph.facebook.com/{ver}"
+    try:
+        cid = check(requests.post(f"{graph}/{media_id}/comments", data={
+            "message": comment, "access_token": token}, timeout=30))["id"]
+        print(f"first comment {cid}")
+    except (ApiError, requests.RequestException) as e:
+        print(f"WARNING: first comment failed (token needs instagram_manage_comments): {e}")
+    # liking your own media is not documented as supported; try it once
+    try:
+        check(requests.post(f"{graph}/{ig_user}/likes", data={
+            "media_id": media_id, "access_token": token}, timeout=30))
+        print("liked")
+    except (ApiError, requests.RequestException) as e:
+        print(f"WARNING: like failed (token needs instagram_manage_engagement): {e}")
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -251,6 +275,9 @@ def main():
     state.append(entry)
     state_path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
     prune_posted(queue_path, state_path)
+    # after the record is saved, so a crash here can never cause a double post
+    engage(media_id, env["IG_USER_ID"], env["IG_ACCESS_TOKEN"], ver,
+           MERGE_COMMENT if args.merge else PUZZLE_COMMENT)
 
 
 def prune_posted(queue_path=QUEUE, state_path=STATE):

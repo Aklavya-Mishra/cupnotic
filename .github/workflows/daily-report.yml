@@ -1,0 +1,68 @@
+name: Daily report
+
+# Every day around 20:00 IST: save insights of all posts and reels to insights.csv and send a
+# WhatsApp summary listing reels that are 7+ days old and under 500 views (archive them in the app).
+# GitHub cron is best-effort and can start late; for a report that is fine.
+
+on:
+  schedule:
+    - cron: "30 14 * * *"   # 14:30 UTC = 20:00 IST
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run = write CSV and print the message | send = also send WhatsApp"
+        type: choice
+        options: [dry-run, send]
+        default: dry-run
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MODE: ${{ inputs.mode || 'send' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - run: pip install requests==2.32.3
+
+      - name: Report (${{ env.MODE }})
+        id: report
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION || 'v23.0' }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_PHONE_NUMBER_ID: ${{ secrets.WHATSAPP_PHONE_NUMBER_ID }}
+          WHATSAPP_TO: ${{ secrets.WHATSAPP_TO }}
+        run: |
+          if [ "$MODE" = send ]; then python scripts/report.py; else python scripts/report.py --dry-run; fi
+
+      # runs even when WhatsApp failed, so insights.csv is still saved
+      - name: Save insights
+        if: ${{ always() && hashFiles('insights.csv') != '' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add insights.csv
+          [ -f reported_low.json ] && git add reported_low.json
+          git diff --cached --quiet && exit 0
+          git commit -m "chore: daily insights report [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          exit 1
