@@ -1,6 +1,8 @@
 name: Merge reel
 
-# Posts the next reel from merges.json every day at 12:30 IST, 6h47m before the daily puzzle (19:17 IST).
+# Midday slot, 12:30 IST, 6h47m before the daily puzzle (19:17 IST). The IST weekday picks the queue:
+# Mon/Fri merges.json, Tue/Thu races.json, Wed/Sat survives.json, Sunday nothing (the daily puzzle still posts).
+# Kept under the old file name so existing external triggers keep working.
 # GitHub cron is best-effort and can start hours late, so several triggers fire; early ones sleep until
 # the target, ones past the window skip. Duplicates are blocked by concurrency and the 16h gap check.
 # For an exact time, trigger workflow_dispatch with mode=post at 07:00 UTC from an external scheduler.
@@ -11,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "dry-run = show next merge reel | verify = upload but do not publish | post = publish for real"
+        description: "dry-run = show today's midday reel | verify = upload but do not publish | post = publish for real"
         type: choice
         options: [dry-run, verify, post]
         default: dry-run
@@ -86,21 +88,21 @@ jobs:
           MEDIA_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
         run: |
           case "$MODE" in
-            dry-run) python scripts/post_instagram.py --merge --dry-run ;;
-            verify)  python scripts/post_instagram.py --merge --verify ;;
-            post)    python scripts/post_instagram.py --merge ;;
+            dry-run) python scripts/post_instagram.py --midday --dry-run ;;
+            verify)  python scripts/post_instagram.py --midday --verify ;;
+            post)    python scripts/post_instagram.py --midday ;;
             *) echo "unknown mode $MODE"; exit 1 ;;
           esac
 
-      - name: Record posted merge reel
+      - name: Record posted midday reel
         if: ${{ env.MODE == 'post' && steps.gate.outputs.go != 'false' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          [ -f posted_merges.json ] && git add posted_merges.json
+          for f in posted_merges.json posted_races.json posted_survives.json; do [ -f "$f" ] && git add "$f"; done
           # posted reels are deleted by the script; stage those deletions too
-          git add -A merge_reels
-          git diff --cached --quiet || git commit -m "chore: mark merge reel posted, remove its media [skip ci]"
+          for d in merge_reels race_reels survive_reels; do [ -d "$d" ] && git add -A "$d"; done
+          git diff --cached --quiet || git commit -m "chore: mark midday reel posted, remove its media [skip ci]"
           # main may have moved while this run slept; rebase so the record is not lost
           for i in 1 2 3; do
             git pull --rebase && git push && exit 0

@@ -19,6 +19,8 @@ Env:
   python scripts/post_instagram.py --dry-run  # show what would be posted
   python scripts/post_instagram.py --verify   # full rehearsal, stops before publish
   python scripts/post_instagram.py --merge    # post next merge reel from merges.json
+  python scripts/post_instagram.py --midday   # 12:30 IST slot: merge Mon/Fri, race Tue/Thu, survive Wed/Sat, none Sun
+  python scripts/post_instagram.py --midday --day tue --dry-run   # preview another weekday's pick
   python scripts/post_instagram.py --trial    # post next reel from trials.json as an Instagram trial reel
 
 Trial reels are shown to non-followers first. TRIAL_GRADUATION picks what happens next:
@@ -30,7 +32,7 @@ import json
 import os
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
@@ -42,6 +44,12 @@ TRIAL_QUEUE = ROOT / "trials.json"
 TRIAL_STATE = ROOT / "posted_trials.json"
 MERGE_QUEUE = ROOT / "merges.json"
 MERGE_STATE = ROOT / "posted_merges.json"
+# 12:30 IST slot: one queue per kind, picked by the IST weekday (Mon=0). Sunday has no midday reel.
+MIDDAY = {"merge": (MERGE_QUEUE, MERGE_STATE), "race": (ROOT / "races.json", ROOT / "posted_races.json"),
+          "survive": (ROOT / "survives.json", ROOT / "posted_survives.json")}
+MIDDAY_DAYS = {0: "merge", 1: "race", 2: "survive", 3: "race", 4: "merge", 5: "survive"}
+DAY_NAMES = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+IST = timezone(timedelta(hours=5, minutes=30))
 
 POLL_EVERY_S = 10
 POLL_TIMEOUT_S = 15 * 60
@@ -55,6 +63,9 @@ MIN_MERGE_GAP_HOURS = float(os.environ.get("MIN_MERGE_GAP_HOURS", "16"))
 # first comment posted under each new reel (needs instagram_manage_comments on the token)
 PUZZLE_COMMENT = "Comment below your answer, Sharp Eyes! 👇"
 MERGE_COMMENT = "What's the final form. Tell in comments below! 👇"
+RACE_COMMENT = "Which cup did you pick? Tell in comments below! 👇"
+SURVIVE_COMMENT = "Did yours make it? Comment yours below! 👇"
+COMMENTS = {"merge": MERGE_COMMENT, "race": RACE_COMMENT, "survive": SURVIVE_COMMENT}
 
 
 def load(path, default):
@@ -82,8 +93,9 @@ def check(resp):
 
 def hours_since_last_post(ig_user, token, ver):
     """Hours since the newest regular post on the account (any source, incl. manual), or None.
-    Trial and merge reels we posted are ignored, so they never block the daily reel."""
-    ignored = {e.get("media_id") for path in (TRIAL_STATE, MERGE_STATE) for e in load(path, [])}
+    Trial and midday reels we posted are ignored, so they never block the daily reel."""
+    states = [TRIAL_STATE] + [st for _, st in MIDDAY.values()]
+    ignored = {e.get("media_id") for path in states for e in load(path, [])}
     data = check(requests.get(f"https://graph.facebook.com/{ver}/{ig_user}/media", params={
         "fields": "id,timestamp", "limit": 25, "access_token": token}, timeout=30)).get("data", [])
     data = [d for d in data if d["id"] not in ignored]
@@ -218,18 +230,29 @@ def main():
     ap.add_argument("--trial", action="store_true",
                     help="post the next reel from trials.json as an Instagram trial reel")
     ap.add_argument("--merge", action="store_true", help="post the next reel from merges.json")
+    ap.add_argument("--midday", action="store_true",
+                    help="12:30 IST slot: pick merge/race/survive queue by IST weekday, nothing on Sunday")
+    ap.add_argument("--day", choices=DAY_NAMES, help="with --midday: use this weekday instead of today (IST)")
     args = ap.parse_args()
-    if args.trial and args.merge:
-        sys.exit("use --trial or --merge, not both")
+    if sum([args.trial, args.merge, args.midday]) > 1:
+        sys.exit("use only one of --trial, --merge, --midday")
+    kind = "merge" if args.merge else None
+    if args.midday:
+        wd = DAY_NAMES.index(args.day) if args.day else datetime.now(IST).weekday()
+        kind = MIDDAY_DAYS.get(wd)
+        if not kind:
+            print(f"{DAY_NAMES[wd]}: no midday reel on this day")
+            return
+        print(f"{DAY_NAMES[wd]}: midday slot posts a {kind} reel")
     queue_path, state_path = ((TRIAL_QUEUE, TRIAL_STATE) if args.trial else
-                              (MERGE_QUEUE, MERGE_STATE) if args.merge else (QUEUE, STATE))
+                              MIDDAY[kind] if kind else (QUEUE, STATE))
     trial = os.environ.get("TRIAL_GRADUATION", "SS_PERFORMANCE").upper() if args.trial else None
     if trial not in (None, "SS_PERFORMANCE", "MANUAL"):
         sys.exit(f"TRIAL_GRADUATION must be SS_PERFORMANCE or MANUAL, got {trial}")
 
     post, remaining = next_post(queue_path, state_path)
-    if not post and args.merge:
-        print("merge queue empty: nothing to post")
+    if not post and kind:
+        print(f"{kind} queue empty: nothing to post")
         return
     if not post:
         sys.exit("queue empty: add reels and rerun scripts/build_queue.py")
@@ -249,8 +272,10 @@ def main():
     if not args.force:
         if trial:
             gap, limit, what = hours_since_recorded(TRIAL_STATE), MIN_TRIAL_GAP_HOURS, "last trial reel"
-        elif args.merge:
-            gap, limit, what = hours_since_recorded(MERGE_STATE), MIN_MERGE_GAP_HOURS, "last merge reel"
+        elif kind:
+            # every midday queue counts: one midday reel a day, whatever its kind
+            gaps = [g for g in (hours_since_recorded(st) for _, st in MIDDAY.values()) if g is not None]
+            gap, limit, what = (min(gaps) if gaps else None), MIN_MERGE_GAP_HOURS, "last midday reel"
         else:
             gap = hours_since_last_post(env["IG_USER_ID"], env["IG_ACCESS_TOKEN"], ver)
             limit, what = MIN_GAP_HOURS, "last post on account"
@@ -277,7 +302,7 @@ def main():
     prune_posted(queue_path, state_path)
     # after the record is saved, so a crash here can never cause a double post
     engage(media_id, env["IG_USER_ID"], env["IG_ACCESS_TOKEN"], ver,
-           MERGE_COMMENT if args.merge else PUZZLE_COMMENT)
+           COMMENTS[kind] if kind else PUZZLE_COMMENT)
 
 
 def prune_posted(queue_path=QUEUE, state_path=STATE):

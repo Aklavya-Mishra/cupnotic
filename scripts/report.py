@@ -42,6 +42,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CSV_DIR = ROOT / "insights"
 REPORTED = ROOT / "reported_low.json"
 STATE_FILES = {"puzzle": ROOT / "posted.json", "merge": ROOT / "posted_merges.json",
+               "race": ROOT / "posted_races.json", "survive": ROOT / "posted_survives.json",
                "trial": ROOT / "posted_trials.json"}
 IST = timezone(timedelta(hours=5, minutes=30))
 

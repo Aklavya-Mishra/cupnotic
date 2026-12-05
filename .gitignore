@@ -12,3 +12,6 @@ merge_reels/_*
 # insights stay local: the repo is public (python scripts/report.py --csv-only)
 insights/
 insights.csv
+
+# new format test reels: renders and answers stay local
+new_formats/out/
