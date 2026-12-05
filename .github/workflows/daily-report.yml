@@ -1,7 +1,8 @@
 name: Daily report
 
-# Every day around 20:00 IST: save insights of all posts and reels to insights.csv and send a
-# WhatsApp summary listing reels that are 7+ days old and under 500 views (archive them in the app).
+# Every day around 20:00 IST: send a WhatsApp summary listing reels that are 7+ days old and
+# under 500 views (archive them in the app). The repo is public, so this job writes no CSV and
+# logs no numbers; run `python scripts/report.py --csv-only` locally for the full insights CSV.
 # GitHub cron is best-effort and can start late; for a report that is fine.
 
 on:
@@ -10,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "dry-run = write CSV and print the message | send = also send WhatsApp"
+        description: "dry-run = build the message, send nothing | send = send WhatsApp"
         type: choice
         options: [dry-run, send]
         default: dry-run
@@ -51,16 +52,15 @@ jobs:
         run: |
           if [ "$MODE" = send ]; then python scripts/report.py; else python scripts/report.py --dry-run; fi
 
-      # runs even when WhatsApp failed, so insights.csv is still saved
-      - name: Save insights
-        if: ${{ always() && hashFiles('insights.csv') != '' }}
+      # only media ids of reels already reported, so the same reel is not listed twice
+      - name: Save reported reels
+        if: ${{ env.MODE == 'send' && hashFiles('reported_low.json') != '' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add insights.csv
-          [ -f reported_low.json ] && git add reported_low.json
+          git add reported_low.json
           git diff --cached --quiet && exit 0
-          git commit -m "chore: daily insights report [skip ci]"
+          git commit -m "chore: record reported low-view reels [skip ci]"
           for i in 1 2 3; do
             git pull --rebase && git push && exit 0
             sleep 5

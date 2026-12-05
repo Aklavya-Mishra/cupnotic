@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """
-Daily insights report: save insights of every post and reel to insights.csv, then send a
-WhatsApp summary that lists reels which are 7+ days old and still under 500 views,
-so they can be archived by hand in the Instagram app (the API cannot archive).
+Insights of every post and reel.
+
+Daily (GitHub Actions): send a WhatsApp summary that lists reels which are 7+ days old and still
+under 500 views, so they can be archived by hand in the Instagram app (the API cannot archive).
+The repo is public, so in Actions nothing is written to disk and no numbers are printed to the log.
+
+Local (--csv-only): save every post's insights to insights/ (gitignored) for content analysis:
+insights/insights_YYYY-MM-DD.csv (a dated snapshot) and insights/latest.csv.
 
 Env:
   IG_USER_ID, IG_ACCESS_TOKEN   token needs instagram_manage_insights
@@ -15,8 +20,9 @@ Env:
   LOW_VIEWS                     default 500
   LOW_AGE_DAYS                  default 7
 
-  python scripts/report.py            # write insights.csv and send WhatsApp
-  python scripts/report.py --dry-run  # write insights.csv, print the message, send nothing
+  python scripts/report.py             # send WhatsApp
+  python scripts/report.py --dry-run   # build the message, send nothing
+  python scripts/report.py --csv-only  # local: write insights/*.csv, no message
 
 A reel is flagged once: its media id goes to reported_low.json only after WhatsApp accepted the
 message. Reels that do not fit in one message are flagged in the next reports.
@@ -33,7 +39,7 @@ from pathlib import Path
 import requests
 
 ROOT = Path(__file__).resolve().parent.parent
-CSV_OUT = ROOT / "insights.csv"
+CSV_DIR = ROOT / "insights"
 REPORTED = ROOT / "reported_low.json"
 STATE_FILES = {"puzzle": ROOT / "posted.json", "merge": ROOT / "posted_merges.json",
                "trial": ROOT / "posted_trials.json"}
@@ -43,11 +49,13 @@ LOW_VIEWS = int(os.environ.get("LOW_VIEWS", "500"))
 LOW_AGE_DAYS = float(os.environ.get("LOW_AGE_DAYS", "7"))
 MAX_PAGES = 40  # 40 x 50 = 2000 media, far above this account's size
 
-REEL_METRICS = ["views", "reach", "likes", "comments", "shares", "saved", "total_interactions",
-                "ig_reels_avg_watch_time"]
 FEED_METRICS = ["views", "reach", "likes", "comments", "shares", "saved", "total_interactions"]
-COLUMNS = ["media_id", "name", "type", "posted_at_ist", "permalink"] + REEL_METRICS[:-1] + \
-          ["avg_watch_s", "caption"]
+REEL_METRICS = FEED_METRICS + ["ig_reels_avg_watch_time", "ig_reels_video_view_total_time"]
+RATES = ["like_rate", "comment_rate", "share_rate", "save_rate", "engagement_rate"]  # % of reach
+COLUMNS = (["media_id", "name", "kind", "type", "posted_at_ist", "weekday", "hour_ist", "age_days",
+            "permalink"] + FEED_METRICS + ["avg_watch_s", "total_watch_min"] + RATES +
+           ["hook", "hashtags", "caption"])
+IN_ACTIONS = bool(os.environ.get("GITHUB_ACTIONS"))
 
 # WhatsApp template parameters: no newlines/tabs, and the whole body must stay under 1024 chars
 PARAM_BUDGET = {"latest": 220, "low": 400}
@@ -112,36 +120,61 @@ def names_by_media_id():
     return names
 
 
+def pct(part, whole):
+    ok = isinstance(part, (int, float)) and isinstance(whole, (int, float)) and whole > 0
+    return round(100 * part / whole, 2) if ok else None
+
+
 def build_rows(media_list, token, ver):
     names = names_by_media_id()
+    now = datetime.now(timezone.utc)
     rows = []
     for m in media_list:
         ins = insights(m, token, ver)
         posted = datetime.strptime(m["timestamp"], "%Y-%m-%dT%H:%M:%S%z")
+        local = posted.astimezone(IST)
         name, kind = names.get(m["id"], (None, None))
         watch_ms = ins.get("ig_reels_avg_watch_time")
+        total_ms = ins.get("ig_reels_video_view_total_time")
+        caption = m.get("caption") or ""
+        reach = ins.get("reach")
         rows.append({
             "media_id": m["id"],
             "name": name or "",
             "kind": kind or "",
             "type": m.get("media_product_type") or m.get("media_type", ""),
             "posted": posted,
-            "posted_at_ist": posted.astimezone(IST).strftime("%Y-%m-%d %H:%M"),
+            "posted_at_ist": local.strftime("%Y-%m-%d %H:%M"),
+            "weekday": local.strftime("%a"),
+            "hour_ist": local.hour,
+            "age_days": round((now - posted).total_seconds() / 86400, 1),
             "permalink": m.get("permalink", ""),
-            **{k: ins.get(k) for k in REEL_METRICS[:-1]},
+            **{k: ins.get(k) for k in FEED_METRICS},
             "avg_watch_s": round(watch_ms / 1000, 1) if isinstance(watch_ms, (int, float)) else None,
-            "caption": (m.get("caption") or "").split("\n")[0][:120],
+            "total_watch_min": round(total_ms / 60000, 1) if isinstance(total_ms, (int, float)) else None,
+            "like_rate": pct(ins.get("likes"), reach),
+            "comment_rate": pct(ins.get("comments"), reach),
+            "share_rate": pct(ins.get("shares"), reach),
+            "save_rate": pct(ins.get("saved"), reach),
+            "engagement_rate": pct(ins.get("total_interactions"), reach),
+            "hook": caption.split("\n")[0][:150],
+            "hashtags": " ".join(re.findall(r"#\w+", caption)),
+            "caption": clean(caption),
         })
     return rows
 
 
 def write_csv(rows):
-    with CSV_OUT.open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=COLUMNS, extrasaction="ignore")
-        w.writeheader()
-        for r in rows:
-            w.writerow({k: ("" if r.get(k) is None else r[k]) for k in COLUMNS})
-    print(f"wrote {CSV_OUT.name} ({len(rows)} posts)")
+    CSV_DIR.mkdir(exist_ok=True)
+    dated = CSV_DIR / f"insights_{datetime.now(IST):%Y-%m-%d}.csv"
+    for path in (dated, CSV_DIR / "latest.csv"):
+        # utf-8-sig so Excel shows emoji and Hindi text correctly
+        with path.open("w", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, fieldnames=COLUMNS, extrasaction="ignore")
+            w.writeheader()
+            for r in rows:
+                w.writerow({k: ("" if r.get(k) is None else r[k]) for k in COLUMNS})
+    print(f"wrote {CSV_DIR.name}/{dated.name} and {CSV_DIR.name}/latest.csv ({len(rows)} posts)")
 
 
 def label(r):
@@ -229,8 +262,11 @@ def send_whatsapp(params, ver):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dry-run", action="store_true", help="write the CSV, print the message, send nothing")
+    ap.add_argument("--dry-run", action="store_true", help="build the message, send nothing")
+    ap.add_argument("--csv-only", action="store_true", help="write insights/*.csv, no message")
     args = ap.parse_args()
+    if args.csv_only and IN_ACTIONS:
+        sys.exit("--csv-only is for local runs: the repo is public, keep the CSV off GitHub")
 
     ig_user, token = os.environ.get("IG_USER_ID", ""), os.environ.get("IG_ACCESS_TOKEN", "")
     if not ig_user or not token:
@@ -238,12 +274,18 @@ def main():
     ver = os.environ.get("GRAPH_API_VERSION", "v23.0")
 
     rows = build_rows(list_media(ig_user, token, ver), token, ver)
-    write_csv(rows)
+    if args.csv_only:
+        write_csv(rows)
+        return
 
     reported = load(REPORTED, [])
     params, flagged = build_message(rows, set(reported), datetime.now(timezone.utc))
-    for i, p in enumerate(params, 1):
-        print(f"{{{{{i}}}}} {p}")
+    # Actions logs of a public repo are public: print the numbers only on a local run
+    if IN_ACTIONS:
+        print(f"message built: {len(rows)} posts read, {len(flagged)} low-view reels to flag")
+    else:
+        for i, p in enumerate(params, 1):
+            print(f"{{{{{i}}}}} {p}")
     if args.dry_run:
         print("DRY RUN: nothing sent")
         return

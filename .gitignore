@@ -8,3 +8,7 @@ merge_reels/*.mp4
 merge_reels/preview/
 merge_reels/music_src/
 merge_reels/_*
+
+# insights stay local: the repo is public (python scripts/report.py --csv-only)
+insights/
+insights.csv
