@@ -32,6 +32,9 @@ from pathlib import Path
 
 import requests
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from reply_lines import REPLIES  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 STATE_FILES = ["posted.json", "posted_trials.json", "posted_merges.json",
                "posted_races.json", "posted_survives.json"]
@@ -39,32 +42,6 @@ REPLY_DAYS = float(os.environ.get("REPLY_DAYS", "14"))
 MAX_REPLIES = int(os.environ.get("MAX_REPLIES", "25"))
 MEDIA_LIMIT = 20
 PAUSE_S = (2, 5)  # random pause between replies, so bursts look less robotic
-
-REPLIES = {
-    "puzzle": {
-        "correct": ["Correct ✅ Sharp eyes! 👀🔥", "Nailed it 🎯 Only a few get this one!",
-                    "Yes!! ✅ Your focus is elite 🧠", "Correct! 🔥 You didn't blink, did you? 👀",
-                    "That's it ✅ Eagle eyes 🦅"],
-        "wrong": ["Nope 👀 Watch again!", "So close... but no 😅 Try again 👇",
-                  "Not quite 🙈 Rewatch and guess again!", "Wrong cup 😏 One more try?",
-                  "Nope! The shuffle got you 🌀 Try again 👀"],
-        "nudge": ["Which one did you pick? Drop your answer 👇", "Your guess? Comment it 👇👀"],
-    },
-    "merge": {
-        "correct": ["Correct ✅ That's the final form! 🔥", "You called it 🎯", "Yes!! ✅ Big brain 🧠"],
-        "wrong": ["Nope 👀 Watch till the end!", "Not quite 😅 Keep watching 👀", "Close... but no 🙈"],
-    },
-    "race": {
-        "correct": ["Your pick WON 🏆🔥", "Winner winner 🏆 Good pick!", "You picked the champion 🏆✅"],
-        "wrong": ["Not this time 😅 Your pick didn't win!", "Oof, your pick lost 😬 Revenge next time?",
-                  "Nope, not the winner 🙈 Watch again!"],
-    },
-    "survive": {
-        "correct": ["Yours SURVIVED 🏆🔥", "Your pick made it to the end ✅", "Survivor! 🏆 Good pick!"],
-        "wrong": ["Yours didn't make it 😅", "Knocked out 😬 Better luck next one!",
-                  "Not the survivor this time 🙈"],
-    },
-}
 
 NUM_WORDS = {w: str(i) for i, w in enumerate(
     "zero one two three four five six seven eight nine ten eleven twelve".split())}
@@ -120,6 +97,19 @@ def verdict(answer, text):
     return "correct" if any(has(t, text, w) for w in answer["win"]) else "wrong"
 
 
+def line_of(reply_text):
+    """A posted reply without its leading @mention."""
+    return re.sub(r"^@\S+\s*", "", reply_text).strip()
+
+
+def pick(lines, used):
+    """Random line not yet used under this reel; once all are used, any line. Marks it used."""
+    fresh = [l for l in lines if l not in used] or lines
+    line = random.choice(fresh)
+    used.add(line)
+    return line
+
+
 def media_index():
     """media_id -> reel id, from every posted*.json record."""
     out = {}
@@ -134,7 +124,7 @@ def media_index():
 
 def fetch(ig_user, token, ver):
     """(own username, [media with comments]) in one call; comment pages past the first are followed."""
-    comment_fields = "id,text,username,timestamp,replies{username}"
+    comment_fields = "id,text,username,timestamp,replies{username,text}"
     data = check(requests.get(f"https://graph.facebook.com/{ver}/{ig_user}", params={
         "fields": f"username,media.limit({MEDIA_LIMIT}){{id,timestamp,comments.limit(50){{{comment_fields}}}}}",
         "access_token": token}, timeout=60))
@@ -167,6 +157,7 @@ def main():
     me, media = fetch(env["IG_USER_ID"], env["IG_ACCESS_TOKEN"], ver)
     cutoff = datetime.now(timezone.utc) - timedelta(days=REPLY_DAYS)
     todo, stats = [], {"reels": 0, "no_answer": 0, "already": 0}
+    used = {}  # media id -> reply lines already posted under that reel
     for m in media:
         if datetime.strptime(m["timestamp"], "%Y-%m-%dT%H:%M:%S%z") < cutoff:
             continue
@@ -175,19 +166,21 @@ def main():
             stats["no_answer"] += 1
             continue
         stats["reels"] += 1
+        used[m["id"]] = {line_of(r.get("text", "")) for c in m["comments"]
+                         for r in c.get("replies", {}).get("data", []) if r.get("username") == me}
         for c in m["comments"]:
             if c.get("username") == me:
                 continue
             if any(r.get("username") == me for r in c.get("replies", {}).get("data", [])):
                 stats["already"] += 1
                 continue
-            todo.append((c, answer))
+            todo.append((c, answer, m["id"]))
 
     todo.sort(key=lambda x: x[0].get("timestamp", ""))  # oldest first
     done = {"correct": 0, "wrong": 0, "nudge": 0, "failed": 0}
-    for i, (c, answer) in enumerate(todo[:MAX_REPLIES]):
+    for i, (c, answer, media_id) in enumerate(todo[:MAX_REPLIES]):
         v = verdict(answer, c.get("text", ""))
-        message = f"@{c['username']} {random.choice(REPLIES[answer['kind']][v])}"
+        message = f"@{c['username']} {pick(REPLIES[answer['kind']][v], used[media_id])}"
         if args.dry_run:
             done[v] += 1
             continue
