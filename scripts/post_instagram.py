@@ -196,14 +196,14 @@ def engage(media_id, ig_user, token, ver, comment):
         cid = check(requests.post(f"{graph}/{media_id}/comments", data={
             "message": comment, "access_token": token}, timeout=30))["id"]
         print(f"first comment {cid}")
-    except (ApiError, requests.RequestException) as e:
+    except Exception  # noqa: BLE001, never block posting as e:
         print(f"WARNING: first comment failed (token needs instagram_manage_comments): {e}")
     # liking your own media is not documented as supported; try it once
     try:
         check(requests.post(f"{graph}/{ig_user}/likes", data={
             "media_id": media_id, "access_token": token}, timeout=30))
         print("liked")
-    except (ApiError, requests.RequestException) as e:
+    except Exception  # noqa: BLE001, never block posting as e:
         print(f"WARNING: like failed (token needs instagram_manage_engagement): {e}")
 
 
