@@ -8,40 +8,48 @@ from engine import *
 
 CXR, CYR, RR = 540.0, 1100.0, 385.0
 SYMF = "C:/Windows/Fonts/seguisym.ttf"
+# win / run: forced winner and runner-up (last ball out). Physics is real; labels are assigned to balls.
 KINDS = {
     "countries": dict(head="WHICH COUNTRY SURVIVES?", sub="Last one inside wins. Find yours", style="flag",
-        labels=["INDIA", "USA", "CHINA", "JAPAN", "GERMANY", "FRANCE", "BRAZIL", "AUSTRALIA", "UK", "RUSSIA", "ITALY", "CANADA"],
-        codes="IND USA CHN JPN GER FRA BRA AUS GBR RUS ITA CAN".split(), force="INDIA"),
-    "months": dict(head="FIND YOUR BIRTH MONTH", sub="Last one inside = luckiest month of 2027", style="text",
-        labels="JANUARY FEBRUARY MARCH APRIL MAY JUNE JULY AUGUST SEPTEMBER OCTOBER NOVEMBER DECEMBER".split(),
-        codes="JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split()),
-    "letters": dict(head="FIRST LETTER OF YOUR NAME", sub="Last one inside wins. Find yours", style="text",
-        labels=list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")),
-    "zodiac": dict(head="FIND YOUR ZODIAC SIGN", sub="Last one inside = luckiest sign of 2027", style="symbol",
-        labels="ARIES TAURUS GEMINI CANCER LEO VIRGO LIBRA SCORPIO SAGITTARIUS CAPRICORN AQUARIUS PISCES".split(),
-        codes=list("♈♉♊♋♌♍♎♏♐♑♒♓")),
-    "states": dict(head="WHICH STATE SURVIVES?", sub="Last one inside wins. Find your state", style="text",
-        labels=["MAHARASHTRA", "UTTAR PRADESH", "BIHAR", "DELHI", "PUNJAB", "GUJARAT", "RAJASTHAN", "KERALA",
-                "TAMIL NADU", "KARNATAKA", "WEST BENGAL", "TELANGANA"],
-        codes="MH UP BR DL PB GJ RJ KL TN KA WB TS".split()),
+        labels=["INDIA", "PAKISTAN", "USA", "CHINA", "JAPAN", "AUSTRALIA", "UK", "BRAZIL", "FRANCE", "RUSSIA", "ITALY", "CANADA"],
+        codes="IND PAK USA CHN JPN AUS GBR BRA FRA RUS ITA CAN".split(), win="INDIA", run="PAKISTAN"),
+    "biryani": dict(head="WHICH BIRYANI SURVIVES?", sub="Last one inside wins. Find yours", style="text",
+        labels=["CHICKEN BIRYANI", "PANEER BIRYANI", "MUTTON BIRYANI", "VEG BIRYANI", "EGG BIRYANI", "HYDERABADI",
+                "LUCKNOWI", "KOLKATA BIRYANI", "MALABAR", "AMBUR", "PRAWN BIRYANI", "SOYA BIRYANI"],
+        codes=["CHICKEN", "PANEER", "MUTTON", "VEG", "EGG", "HYDERA\nBADI", "LUCK\nNOWI", "KOLKATA", "MALABAR", "AMBUR",
+               "PRAWN", "SOYA"], win="PANEER BIRYANI", run="CHICKEN BIRYANI"),
     "cities": dict(head="WHICH CITY SURVIVES?", sub="Last one inside wins. Find your city", style="text",
         labels=["MUMBAI", "DELHI", "BENGALURU", "KOLKATA", "CHENNAI", "HYDERABAD", "PUNE", "JAIPUR", "LUCKNOW",
                 "AHMEDABAD", "CHANDIGARH", "INDORE"],
-        codes="MUM DEL BLR KOL CHE HYD PUNE JAI LKO AMD CHD IDR".split()),
-    "foods": dict(head="YOUR FAVOURITE FOOD?", sub="Last one inside wins. Find yours", style="text",
-        labels=["BIRYANI", "PIZZA", "MOMOS", "DOSA", "PANI PURI", "BURGER", "CHOLE BHATURE", "PAV BHAJI", "SAMOSA",
-                "PANEER", "RAJMA CHAWAL", "NOODLES"],
-        codes=["BIRYANI", "PIZZA", "MOMOS", "DOSA", "PANI\nPURI", "BURGER", "CHOLE", "PAV\nBHAJI", "SAMOSA", "PANEER",
-               "RAJMA", "NOODLES"]),
-    "colours": dict(head="YOUR FAVOURITE COLOUR?", sub="Last one inside wins. Find yours", style="colour",
-        labels=["RED", "BLUE", "GREEN", "YELLOW", "PINK", "PURPLE", "ORANGE", "BLACK", "WHITE", "BROWN", "SKY BLUE", "GOLD"],
-        rgb=[(230, 40, 40), (40, 90, 230), (30, 170, 60), (250, 215, 30), (255, 105, 180), (140, 60, 200), (255, 140, 0),
-             (28, 28, 28), (240, 240, 240), (130, 80, 40), (110, 200, 250), (212, 175, 55)]),
-    "animals": dict(head="PICK YOUR SPIRIT ANIMAL", sub="Last one inside wins. Find yours", style="emoji",
-        labels=["LION", "TIGER", "WOLF", "FOX", "PANDA", "KOALA", "MONKEY", "OWL", "DOLPHIN", "ELEPHANT", "SNAKE", "EAGLE"],
-        codes="🦁 🐯 🐺 🦊 🐼 🐨 🐵 🦉 🐬 🐘 🐍 🦅".split()),
-    "dates": dict(head="YOUR BIRTH DATE?", sub="Last one inside wins. Find yours", style="text",
-        labels=[str(i) for i in range(1, 32)]),
+        codes="MUM DEL BLR KOL CHE HYD PUNE JAI LKO AMD CHD IDR".split(), win="HYDERABAD", run="BENGALURU"),
+    "drinks": dict(head="BEST DRINK EVER?", sub="Last one inside wins. Find yours", style="text",
+        labels=["CHAI", "COFFEE", "COLD COFFEE", "LASSI", "NIMBU PANI", "JUICE", "MILKSHAKE", "NARIYAL PANI", "CHAAS",
+                "GREEN TEA", "HOT CHOCOLATE", "COLD DRINK"],
+        codes=["CHAI", "COFFEE", "COLD\nCOFFEE", "LASSI", "NIMBU\nPANI", "JUICE", "MILK\nSHAKE", "NARIYAL\nPANI", "CHAAS",
+               "GREEN\nTEA", "HOT\nCHOCO", "COLD\nDRINK"], win="COFFEE", run="CHAI"),
+    "panipuri": dict(head="WHAT DO YOU CALL IT?", sub="Pani puri has many names. Last one inside wins", style="text",
+        labels=["PANI PURI", "GOLGAPPA", "PUCHKA", "GUPCHUP", "PANI KE BATASHE", "PAKODI", "PHULKI", "PATASHI"],
+        codes=["PANI\nPURI", "GOL\nGAPPA", "PUCHKA", "GUP\nCHUP", "BATA\nSHE", "PAKODI", "PHULKI", "PATASHI"],
+        win="GOLGAPPA", run="PANI PURI"),
+    "states": dict(head="BEST FOOD STATE?", sub="Last one inside wins. Find your state", style="text",
+        labels=["MAHARASHTRA", "UTTAR PRADESH", "BIHAR", "DELHI", "PUNJAB", "GUJARAT", "RAJASTHAN", "KERALA",
+                "TAMIL NADU", "KARNATAKA", "WEST BENGAL", "TELANGANA"],
+        codes="MH UP BR DL PB GJ RJ KL TN KA WB TS".split(), win="PUNJAB", run="TAMIL NADU"),
+    "zodiac": dict(head="FIND YOUR ZODIAC SIGN", sub="Last one inside = luckiest sign of 2027", style="symbol",
+        labels="ARIES TAURUS GEMINI CANCER LEO VIRGO LIBRA SCORPIO SAGITTARIUS CAPRICORN AQUARIUS PISCES".split(),
+        codes=list("♈♉♊♋♌♍♎♏♐♑♒♓"), win="VIRGO", run="SCORPIO"),
+    "breakfast": dict(head="BEST BREAKFAST?", sub="Last one inside wins. Find yours", style="text",
+        labels=["POHA", "PARATHA", "IDLI", "DOSA", "UPMA", "BREAD OMELETTE", "CHOLE BHATURE", "VADA PAV", "POORI SABZI",
+                "SANDWICH", "CORNFLAKES", "MAGGI"],
+        codes=["POHA", "PARATHA", "IDLI", "DOSA", "UPMA", "BREAD\nOMLET", "CHOLE\nBHATURE", "VADA\nPAV", "POORI\nSABZI",
+               "SAND\nWICH", "CORN\nFLAKES", "MAGGI"], win="POHA", run="PARATHA"),
+    "sports": dict(head="WHICH SPORT SURVIVES?", sub="Last one inside wins. Find yours", style="emoji",
+        labels=["CRICKET", "FOOTBALL", "HOCKEY", "BADMINTON", "TENNIS", "CHESS", "BASKETBALL", "VOLLEYBALL", "WRESTLING",
+                "BOXING", "TABLE TENNIS", "F1 RACING"],
+        codes="🏏 ⚽ 🏑 🏸 🎾 ♟️ 🏀 🏐 🤼 🥊 🏓 🏎️".split(), win="FOOTBALL", run="CRICKET"),
+    "pets": dict(head="BEST PET EVER?", sub="Last one inside wins. Find yours", style="emoji",
+        labels=["DOG", "CAT", "RABBIT", "HAMSTER", "PARROT", "FISH", "TURTLE", "HORSE", "COW", "GOAT", "DUCK", "SNAKE"],
+        codes="🐶 🐱 🐰 🐹 🦜 🐠 🐢 🐴 🐮 🐐 🦆 🐍".split(), win="CAT", run="DOG"),
 }
 
 def setup(kind):
@@ -83,6 +91,11 @@ def flag(code, S):
     elif code == "CHN":
         d.rectangle([0, 0, S, S], fill=(222, 41, 16)); d.polygon(star(S * .3, S * .35, S * .16, S * .065), fill=(255, 222, 0))
         for a, b in ((.52, .2), (.6, .3), (.6, .44), (.52, .54)): d.polygon(star(S * a, S * b, S * .05, S * .02), fill=(255, 222, 0))
+    elif code == "PAK":
+        d.rectangle([0, 0, S, S], fill=(1, 65, 28)); d.rectangle([0, 0, S * .27, S], fill="white")
+        cx, cy, r1 = S * .62, S * .52, S * .24; d.ellipse([cx - r1, cy - r1, cx + r1, cy + r1], fill="white")
+        cx2, cy2, r2 = S * .67, S * .46, S * .21; d.ellipse([cx2 - r2, cy2 - r2, cx2 + r2, cy2 + r2], fill=(1, 65, 28))
+        d.polygon(star(S * .71, S * .43, S * .08, S * .035, 5, -math.pi / 2 + .5), fill="white")
     elif code == "JPN":
         c = S / 2; r = S * .28; d.ellipse([c - r, c - r, c + r, c + r], fill=(188, 0, 45))
     elif code == "GER": hs((0, 0, 0), (221, 0, 0), (255, 206, 0))
@@ -208,8 +221,9 @@ def render(kind, seed):
     frames, out, winner, t_end = res["frames"], res["out"], res["winner"], res["t_end"]
     # which label each ball wears: identity, except a forced winner takes the winning ball
     lab_of = list(range(n))
-    if K.get("force"):
-        fi_ = labels.index(K["force"]); lab_of[winner], lab_of[fi_] = lab_of[fi_], lab_of[winner]
+    for ball, want in ((winner, K.get("win")), (out[-1][1], K.get("run"))):
+        if want:
+            j = lab_of.index(labels.index(want)); lab_of[ball], lab_of[j] = lab_of[j], lab_of[ball]
     ball_of = {lab_of[i]: i for i in range(n)}
     sprites = [ball_look(K, lab_of[i], r) for i in range(n)]
     t_out = {i: t for t, i in out}
@@ -221,7 +235,8 @@ def render(kind, seed):
     rows = math.ceil(n / per_row); left_y = chy0 + row_h * (rows - 1) + 62
     chip_sp = [small(ball_look(K, L, r), 21 if pill else 23) for L in range(n)]
     bg = np.zeros((H, W, 3), np.float32); bg[:] = (12, 12, 20)
-    hs = 90 if len(K["head"]) <= 21 else 80
+    hs = 92
+    while font(hs).getlength(K["head"]) > 940: hs -= 4
     over(bg, text_layer([((540, 285), K["head"], hs, (255, 255, 255), "mm"),
                          ((540, 357), K["sub"], 46, (255, 210, 90), "mm", "SemiBold Condensed"),
                          ((540, 1530), "@cupnotic", 36, (80, 80, 100), "mm", "SemiBold")]))
@@ -280,7 +295,11 @@ def render(kind, seed):
             cv2.circle(fr, (int(wx), int(wy)), int(r * sc + 12 + 5 * math.sin(g * 8)), (255, 210, 80), 6, cv2.LINE_AA)
             if k >= 1:
                 nm = labels[lab_of[winner]]
-                put_text(fr, f"{nm} WINS!", 540, CYR + 170, 120 if len(nm) <= 9 else 96, (255, 210, 80), stroke=7, scale=min(1, .4 + (g - .6) * 4))
+                ws = 124
+                while font(ws).getlength(f"{nm} WINS!") > 900: ws -= 6
+                put_text(fr, f"{nm} WINS!", 540, CYR + 170, ws, (255, 210, 80), stroke=7, scale=min(1, .4 + (g - .6) * 4))
+                put_text(fr, f"2ND: {labels[lab_of[out[-1][1]]]}", 540, CYR + 280, 64, (230, 230, 240), stroke=4,
+                         alpha=min(1, max(0, (g - .9) * 3)))
         if fi == int(6 * FPS): cover = fr.copy()
         wr.write(fr)
     wr.close()

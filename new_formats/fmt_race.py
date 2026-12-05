@@ -6,27 +6,29 @@ import numpy as np, cv2
 from engine import *
 
 # theme: (headline, [(cup label, 7-step chain)] x4)
+# theme: (headline, [(cup label, 7-step chain)] x4, forced winner, forced runner-up). Physics is real;
+# the winning cup and the second-placed cup take the forced labels.
 THEMES = {
     "careers": ("PICK YOUR CAREER", [("ENGINEER", "✏️ 🔧 ⚙️ 💻 🖥️ 🤖 🚀"), ("DOCTOR", "🩹 💊 🩺 💉 🧪 🚑 🏥"),
-                ("CHEF", "🧂 🥚 🍳 🥘 🍲 🍰 🎂"), ("ARTIST", "🖍️ 🖌️ 🎨 🖼️ 🎬 🎤 🏆")]),
-    "seasons": ("PICK YOUR SEASON", [("SUMMER", "🧊 🍉 🥭 🍦 🏖️ 🌴 ☀️"), ("MONSOON", "💧 ☔ 🌧️ 🐸 ⛈️ 🌊 🌈"),
-                ("WINTER", "❄️ 🧤 🧣 ☕ ⛄ 🏔️ 🥶"), ("SPRING", "🌱 🌼 🌸 🌷 🌻 🦋 🌳")]),
-    "elements": ("PICK YOUR ELEMENT", [("FIRE", "🕯️ 🔥 🧨 🎆 🌋 ☄️ ☀️"), ("WATER", "💧 🫧 🐟 🐠 🐬 🌊 🐳"),
-                ("EARTH", "🌱 🍀 🌿 🌳 ⛰️ 🏔️ 🌍"), ("AIR", "🍃 🪁 🎈 🦅 🌪️ ✈️ 🚀")]),
+                ("CA", "🧮 📒 📊 💼 🏦 💰 💎"), ("UPSC", "📰 📖 📝 🎓 🏛️ 🚓 👑")], "DOCTOR", "ENGINEER"),
+    "plates": ("VEG OR NON-VEG?", [("VEG", "🫛 🧄 🧅 🥕 🌽 🥦 🎃"), ("NON-VEG", "🥚 🍤 🐟 🍗 🍖 🥩 🦃"),
+                ("JUNK FOOD", "🍟 🌭 🌮 🍿 🍔 🍕 🥡"), ("SWEETS", "🍬 🍪 🍩 🧁 🍦 🍫 🎂")], "VEG", "NON-VEG"),
     "money": ("PICK YOUR MONEY STYLE", [("SAVER", "🪙 🐷 💵 💰 🏦 🏠 🏝️"), ("INVESTOR", "📈 💹 💵 💰 🏢 💎 🛥️"),
-                ("SPENDER", "💳 🛍️ 👗 👠 📱 🚗 🛩️"), ("BUSINESS", "🍋 🥤 🛒 🏬 🏢 🏙️ 🌍")]),
-    "animals": ("PICK YOUR TEAM", [("LAND", "🐜 🐁 🐇 🐈 🐕 🐎 🐘"), ("SEA", "🦐 🐟 🐠 🐙 🐬 🦈 🐳"),
-                ("SKY", "🐝 🦋 🐦 🦜 🦉 🦅 🐉"), ("JUNGLE", "🐛 🐌 🦎 🐍 🐢 🐊 🦖")]),
-    "rides": ("PICK YOUR RIDE", [("ROAD", "🛴 🚲 🛵 🛺 🚗 🚚 🚌"), ("RAIL", "🚋 🚃 🚞 🚂 🚆 🚄 🚅"),
-                ("WATER", "🛶 ⛵ 🚤 🛥️ ⛴️ 🛳️ 🚢"), ("AIR", "🪁 🎈 🪂 🚁 🛩️ ✈️ 🚀")]),
-    "plates": ("PICK YOUR PLATE", [("FRUITS", "🫐 🍒 🍓 🍋 🍎 🥭 🍉"), ("VEGGIES", "🫛 🧄 🧅 🥕 🌽 🥦 🎃"),
-                ("JUNK FOOD", "🍟 🌭 🌮 🍗 🍿 🍔 🍕"), ("SWEETS", "🍬 🍪 🍩 🧁 🍦 🍫 🎂")]),
+                ("SPENDER", "💳 🛍️ 👗 👠 📱 🚗 🛩️"), ("BUSINESS", "🍋 🥤 🛒 🏬 🏢 🏙️ 🌍")], "SPENDER", "SAVER"),
     "vibes": ("PICK YOUR VIBE", [("GAMER", "🕹️ 🎮 👾 🖥️ 🎧 🥇 🏆"), ("GYM", "🍌 🥚 🥤 🏃 💪 🏋️ 🦍"),
-                ("STUDY", "✏️ 📒 📚 🎒 💻 🎓 💼"), ("MUSIC", "🎵 🎶 🥁 🎧 🎸 🎹 🎤")]),
+                ("STUDY", "✏️ 📒 📚 🎒 💻 🎓 💼"), ("MUSIC", "🎵 🎶 🥁 🎧 🎸 🎹 🎤")], "GAMER", "STUDY"),
+    "seasons": ("PICK YOUR SEASON", [("SUMMER", "🧊 🍉 🥭 🍦 🏖️ 🌴 ☀️"), ("MONSOON", "💧 ☔ 🌧️ 🐸 ⛈️ 🌊 🌈"),
+                ("WINTER", "❄️ 🧤 🧣 ☕ ⛄ 🏔️ 🥶"), ("SPRING", "🌱 🌼 🌸 🌷 🌻 🦋 🌳")], "WINTER", "SUMMER"),
+    "siblings": ("WHO RULES THE HOUSE?", [("ELDEST", "📒 📚 🎒 💼 🏢 🏠 👑"), ("MIDDLE", "🙃 🤷 🎧 🎮 🍕 🛋️ 👻"),
+                ("YOUNGEST", "🍭 🧸 🎈 🎮 📱 🛍️ 🦄"), ("ONLY CHILD", "🧸 🎁 🎮 📱 💻 🚗 🏰")], "YOUNGEST", "ELDEST"),
     "trips": ("PICK YOUR TRIP", [("BEACH", "🐚 🦀 🏐 ⛱️ 🏖️ 🌴 🏝️"), ("MOUNTAINS", "🌲 🐐 ⛺ 🏕️ ⛰️ 🏔️ 🗻"),
-                ("CITY", "🚦 🚕 🏬 🏢 🌆 🌃 🏙️"), ("VILLAGE", "🌾 🐓 🐄 🚜 🛖 🏡 🌳")]),
+                ("CITY", "🚦 🚕 🏬 🏢 🌆 🌃 🏙️"), ("VILLAGE", "🌾 🐓 🐄 🚜 🛖 🏡 🌳")], "MOUNTAINS", "BEACH"),
     "personality": ("WHO ARE YOU?", [("EARLY BIRD", "🐓 ☕ 🍳 🏃 🧘 🌅 🌞"), ("NIGHT OWL", "🌙 ⭐ 🦉 🍜 🎮 🌃 🌌"),
-                ("LAZY", "💤 😴 🛋️ 📺 🍿 🛏️ 🦥"), ("FOODIE", "🥐 🥞 🧇 🍜 🍕 🍔 🎂")]),
+                ("LAZY", "💤 😴 🛋️ 📺 🍿 🛏️ 🦥"), ("FOODIE", "🥐 🥞 🧇 🍜 🍕 🍔 🎂")], "NIGHT OWL", "EARLY BIRD"),
+    "rides": ("PICK YOUR RIDE", [("ROAD", "🛴 🚲 🛵 🛺 🚗 🚚 🚌"), ("RAIL", "🚋 🚃 🚞 🚂 🚆 🚄 🚅"),
+                ("WATER", "🛶 ⛵ 🚤 🛥️ ⛴️ 🛳️ 🚢"), ("AIR", "🪁 🎈 🪂 🚁 🛩️ ✈️ 🚀")], "RAIL", "ROAD"),
+    "subjects": ("PICK YOUR SUBJECT", [("MATHS", "➕ ➗ 🔢 📐 🧮 💯 🏆"), ("SCIENCE", "🧪 🔬 🧬 ⚗️ 🔭 🚀 🌌"),
+                ("ENGLISH", "✏️ 📝 📖 📚 🖋️ 📜 🎭"), ("HISTORY", "🏺 🗿 ⚔️ 🏰 🏯 👑 🏛️")], "MATHS", "SCIENCE"),
 }
 RAD = np.array([18, 24, 32, 42, 54, 69, 88], float); NL = len(RAD)
 CX = [180, 420, 660, 900]; HALF = 106; TOP, BOT = 760, 1470
@@ -85,7 +87,7 @@ def simulate(seed, tmax=34.0, record=False):
 def check():
     from PIL import Image, ImageDraw, ImageFont
     f = ImageFont.truetype(EMOJI, 100)
-    for k, (_, cups) in THEMES.items():
+    for k, (_, cups, *_) in THEMES.items():
         for lab, ch in cups:
             c = ch.split(); assert len(c) == NL, (k, lab, len(c))
             for e in c:
@@ -100,16 +102,25 @@ def scan():
         print(seed, "win cup", r["win"] + 1, "t %.1f" % r["t_end"], "best", [int(b) for b in r["best"]], flush=True)
 
 def render(theme, seed):
-    head, cups = THEMES[theme]
+    head, cups, want_win, want_run = THEMES[theme]
     name = f"race_{theme}"
     r = simulate(seed, record=True)
-    chains = [c.split() for _, c in cups]; labels = [l for l, _ in cups]
     frames, merges, first, win, t_end = r["frames"], r["merges"], r["first"], r["win"], r["t_end"]
+    # second place: best level reached, ties broken by who got there first
+    others = [k for k in range(4) if k != win]
+    run = max(others, key=lambda k: (r["best"][k], -first[k][r["best"][k]]))
+    names = [l for l, _ in cups]; order = [None] * 4
+    order[win] = names.index(want_win); order[run] = names.index(want_run)
+    rest = iter(i for i in range(4) if i not in (order[win], order[run]))
+    order = [o if o is not None else next(rest) for o in order]
+    chains = [cups[o][1].split() for o in order]; labels = [cups[o][0] for o in order]
     sprites = [[emoji(ch, RAD[L]) for L, ch in enumerate(cc)] for cc in chains]
     minis = [[emoji(ch, 19) for ch in cc] for cc in chains]
     bigs = [[emoji(ch, 46) for ch in cc] for cc in chains]
     bg = np.zeros((H, W, 3), np.float32); bg[:] = (12, 12, 18)
-    over(bg, text_layer([((540, 290), head, 96 if len(head) < 17 else 84, (255, 255, 255), "mm"),
+    hs = 96
+    while font(hs).getlength(head) > 940: hs -= 4
+    over(bg, text_layer([((540, 290), head, hs, (255, 255, 255), "mm"),
                          ((540, 357), "First cup to its final form wins", 46, (255, 210, 90), "mm", "SemiBold Condensed"),
                          ((540, 1525), "@cupnotic", 36, (80, 80, 100), "mm", "SemiBold")]))
     for k, c in enumerate(CX):
@@ -152,8 +163,10 @@ def render(theme, seed):
             fr *= .4
             fr[CARD_T - 10:BOT + 12, x0:x1] = keep
             cv2.rectangle(fr, (CX[win] - 112, CARD_T), (CX[win] + 112, CARD_B), (255, 210, 80), 6)
-            put_text(fr, f"{labels[win]} WINS!", 540, 1080, 130 if len(labels[win]) <= 7 else 110, COLS[win], stroke=7,
-                     scale=min(1, .4 + g * 4))
+            ws = 130
+            while font(ws).getlength(f"{labels[win]} WINS!") > 900: ws -= 6
+            put_text(fr, f"{labels[win]} WINS!", 540, 1060, ws, COLS[win], stroke=7, scale=min(1, .4 + g * 4))
+            put_text(fr, f"2ND: {labels[run]}", 540, 1185, 70, (235, 235, 245), stroke=5, alpha=min(1, max(0, (g - .3) * 3)))
         if fi == int(10 * FPS): cover = fr.copy()
         wr.write(fr)
     wr.close()
@@ -166,7 +179,7 @@ def render(theme, seed):
     tr.add(t_end + .75, bell(1047, 1.2), .8)
     wav = OUT / f"_{name}.wav"; tr.write(wav, len(frames) / FPS)
     mux(vid, wav, OUT / f"{name}.mp4"); save_cover(cover, OUT / f"{name}_cover.jpg")
-    res = dict(id=name, winner=labels[win], t=round(t_end, 2), length=round(len(frames) / FPS, 1))
+    res = dict(id=name, winner=labels[win], runner_up=labels[run], t=round(t_end, 2), length=round(len(frames) / FPS, 1))
     print(json.dumps(res, ensure_ascii=False))
     with open(OUT / "race_results.jsonl", "a", encoding="utf-8") as f: f.write(json.dumps(res, ensure_ascii=False) + "\n")
 

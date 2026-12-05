@@ -14,28 +14,28 @@ SURVIVE_TAGS = "#satisfying #oddlysatisfying #simulation #findyours #asmr #Cupno
 
 # (file stem, opening lines), in posting order
 RACES = [
-    ("race_careers", "👩‍⚕️ Engineer, Doctor, Chef or Artist?\n\nPick your career BEFORE it starts. No switching later 😤 Comment your pick 👇"),
-    ("race_plates", "🍕 Fruits, Veggies, Junk Food or Sweets?\n\nLock in your plate before it starts 👇 Mummy is watching 👀"),
-    ("race_money", "💰 Saver, Investor, Spender or Business?\n\nPick your money style first, then watch 👇"),
-    ("race_vibes", "🎮 Gamer, Gym, Study or Music?\n\nWhich one are you? Pick before the race starts 👇"),
-    ("race_seasons", "🌧️ Summer, Monsoon, Winter or Spring?\n\nYour favourite season vs the rest. Pick one 👇"),
-    ("race_animals", "🦈 Land, Sea, Sky or Jungle?\n\nPick your team and watch it merge to the top 👇"),
-    ("race_trips", "🏖️ Beach, Mountains, City or Village?\n\nWhere is your next trip? Pick before it starts 👇"),
+    ("race_vibes", "🎮 Gamer, Gym, Study or Music?\n\nPick your side BEFORE it starts. No switching later 😤 Comment your pick 👇"),
+    ("race_careers", "🩺 Engineer, Doctor, CA or UPSC?\n\nEvery Indian parent has an opinion. Pick yours before it starts 👇"),
+    ("race_plates", "🍗 Veg or Non-Veg?\n\nThe oldest debate in India. Lock in your plate before it starts 👇"),
+    ("race_rides", "🚆 Road, Rail, Water or Air?\n\nPick your ride. First one to its final form wins 👇"),
+    ("race_money", "💸 Saver, Investor, Spender or Business?\n\nBe honest about your money style 👇"),
+    ("race_seasons", "🥶 Summer, Monsoon, Winter or Spring?\n\nPick your season and defend it in the comments 👇"),
+    ("race_siblings", "👑 Eldest, Middle, Youngest or Only Child?\n\nWho really rules the house? Pick your side 👇 Tag your sibling 😂"),
+    ("race_trips", "🏔️ Beach, Mountains, City or Village?\n\nWhere would you go right now? Pick before it starts 👇"),
     ("race_personality", "🦉 Early Bird, Night Owl, Lazy or Foodie?\n\nBe honest. Pick the one that is you 👇"),
-    ("race_rides", "✈️ Road, Rail, Water or Air?\n\nPick your ride. First to its final form wins 👇"),
-    ("race_elements", "🔥 Fire, Water, Earth or Air?\n\nPick your element before it starts 👇"),
+    ("race_subjects", "📐 Maths, Science, English or History?\n\nYour favourite subject vs everyone else's. Pick one 👇"),
 ]
 SURVIVES = [
-    ("survive_countries", "🌍 12 countries. 1 ring. Only one stays inside.\n\nFind your country before the gap gets it 👀 Who are you supporting? 👇"),
-    ("survive_months", "🎂 Find your birth month 👀\n\nLast one inside is the luckiest month of 2027. Did yours survive? 👇"),
-    ("survive_letters", "🔤 Find the first letter of your name 👀\n\nLast one inside wins. Comment your letter 👇 Send this to them 😅"),
-    ("survive_foods", "🍛 Biryani, Momos, Pani Puri, Pizza... which one survives?\n\nFind your favourite and comment it 👇"),
-    ("survive_cities", "🏙️ Mumbai, Delhi, Bengaluru... only one city stays inside.\n\nFind your city 👀 Comment where you're from 👇"),
-    ("survive_zodiac", "♏ Find your zodiac sign 👀\n\nLast one inside is the luckiest sign of 2027. Did yours make it? 👇"),
-    ("survive_states", "🇮🇳 12 states. 1 ring. Only one survives.\n\nFind your state 👀 Comment where you're from 👇"),
-    ("survive_colours", "🎨 Find your favourite colour 👀\n\nLast one inside wins. Did yours survive? 👇"),
-    ("survive_dates", "📅 Find your birth date 👀 31 balls, only one stays inside.\n\nComment your date 👇 Tag someone born on the winning day"),
-    ("survive_animals", "🐯 Pick your spirit animal 👀\n\nLast one inside wins. Which one are you? 👇"),
+    ("survive_countries", "🌍 12 countries. 1 ring. Only one stays inside.\n\nFind your country 👀 Who are you supporting? 👇"),
+    ("survive_biryani", "🍛 Chicken, Paneer, Mutton, Hyderabadi... only one biryani survives.\n\nFind your favourite 👀 Comment it 👇"),
+    ("survive_cities", "🏙️ Mumbai, Delhi, Bengaluru, Hyderabad... only one city stays inside.\n\nFind your city 👀 Comment where you're from 👇"),
+    ("survive_drinks", "☕ Chai or Coffee? Or something else?\n\nFind your drink 👀 Only one survives 👇"),
+    ("survive_panipuri", "🤤 Pani Puri, Golgappa, Puchka, Gupchup...\n\nWhat do YOU call it? Find yours and comment 👇"),
+    ("survive_states", "🍲 Which state has the best food?\n\nFind your state 👀 Only one stays inside 👇"),
+    ("survive_sports", "🏏 Cricket, Football, Chess, Kabaddi fans... which sport survives?\n\nFind yours 👀 Comment it 👇"),
+    ("survive_breakfast", "🍳 Poha, Paratha, Idli, Dosa, Maggi...\n\nWhat's the best breakfast? Find yours 👀👇"),
+    ("survive_pets", "🐶 Dog people vs Cat people...\n\nFind your favourite pet 👀 Only one survives 👇"),
+    ("survive_zodiac", "♍ Find your zodiac sign 👀\n\nLast one inside is the luckiest sign of 2027. Did yours make it? 👇"),
 ]
 
 
