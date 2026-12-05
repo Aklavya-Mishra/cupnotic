@@ -158,6 +158,22 @@ def stamp(fr, sp, x, y, ang, sc, white=0.0):
     roi = fr[y0:y1, x0:x1]; roi[:] = roi * (1 - al) + col
 
 
+WM_Y, WM_ALPHA, WM_MAXW = CY - 190, 0.16, 760  # upper half of the ring stays emptiest until the end
+
+
+def watermark(base):
+    """Big translucent spaced brand name behind the items, same style as the cup puzzle reels."""
+    text, size = " ".join(HANDLE.upper().lstrip("@")), 150
+    while True:
+        f = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", size)
+        l, t, r, b = f.getbbox(text)
+        if r - l <= WM_MAXW or size < 40: break
+        size -= 4
+    m = Image.new("L", (W, H)); ImageDraw.Draw(m).text((CX, WM_Y), text, font=f, fill=255, anchor="mm")
+    a = np.array(m).astype(np.float32)[..., None] / 255 * WM_ALPHA
+    base[:] = base * (1 - a) + 255 * a
+
+
 def render(name):
     k = list(THEMES).index(name) + 1
     seed, log, ev, end = pick(k, name)
@@ -166,9 +182,9 @@ def render(name):
     im = Image.fromarray(base.astype(np.uint8)); d = ImageDraw.Draw(im)
     f = ImageFont.truetype("C:/Windows/Fonts/bahnschrift.ttf", 60); f.set_variation_by_name("SemiBold Condensed")
     d.text((CX, 1462), TEXT, font=f, fill=(255, 255, 255), anchor="mm")
-    d.text((CX, CY), HANDLE, font=f, fill=(46, 46, 46), anchor="mm")
     for s in (-1, 1): d.rectangle([CX + s * HW - 5, TOP, CX + s * HW + 5, LIP + 6], fill=(255, 255, 255))
     base = np.array(im).astype(np.float32)
+    watermark(base)
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); dist = np.hypot(xx - CX, yy - CY)
     m = np.clip(6.5 - np.abs(dist - R), 0, 1) + .45 * np.exp(-((dist - R) / 13) ** 2)
     m[(np.abs(xx - CX) < HW) & (yy < CY)] = 0
