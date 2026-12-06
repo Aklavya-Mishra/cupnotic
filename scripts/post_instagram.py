@@ -7,7 +7,7 @@ Flow (Instagram Graph API, Facebook Login flavour):
   2. POST rupload.facebook.com/ig-api-upload/{ver}/{container-id}  (video bytes from disk)
   3. poll GET /{container-id}?fields=status_code until FINISHED
   4. POST /{ig-user-id}/media_publish  creation_id=container-id
-  5. POST /{media-id}/comments (first comment) and POST /{ig-user-id}/likes; failures only warn
+  5. POST /{media-id}/comments (first comment); failure only warns
 
 Env:
   IG_USER_ID         Instagram professional account ID
@@ -201,7 +201,7 @@ def publish(post, ig_user, token, ver, base_url, verify=False, trial=None):
 
 
 def engage(media_id, ig_user, token, ver, comment):
-    """Post the first comment and like the reel from the account itself.
+    """Post the first comment from the account itself (the API cannot like media).
     The reel is already live, so a failure here only prints a warning."""
     graph = f"https://graph.facebook.com/{ver}"
     try:
@@ -210,13 +210,6 @@ def engage(media_id, ig_user, token, ver, comment):
         print(f"first comment {cid}")
     except Exception as e:  # never block posting
         print(f"WARNING: first comment failed (token needs instagram_manage_comments): {e}")
-    # liking your own media is not documented as supported; try it once
-    try:
-        check(requests.post(f"{graph}/{ig_user}/likes", data={
-            "media_id": media_id, "access_token": token}, timeout=30))
-        print("liked")
-    except Exception as e:  # never block posting
-        print(f"WARNING: like failed (token needs instagram_manage_engagement): {e}")
 
 
 def main():
