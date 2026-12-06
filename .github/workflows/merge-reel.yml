@@ -17,6 +17,11 @@ on:
         type: choice
         options: [dry-run, verify, post]
         default: dry-run
+      day:
+        description: "use this weekday's queue instead of today's (e.g. tue = race on a Sunday); blank = today"
+        type: choice
+        options: ["", mon, tue, wed, thu, fri, sat]
+        default: ""
 
 permissions:
   contents: write
@@ -86,11 +91,13 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION || 'v23.0' }}
           MEDIA_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
+          DAY: ${{ inputs.day }}
         run: |
+          day_arg=${DAY:+--day $DAY}
           case "$MODE" in
-            dry-run) python scripts/post_instagram.py --midday --dry-run ;;
-            verify)  python scripts/post_instagram.py --midday --verify ;;
-            post)    python scripts/post_instagram.py --midday ;;
+            dry-run) python scripts/post_instagram.py --midday $day_arg --dry-run ;;
+            verify)  python scripts/post_instagram.py --midday $day_arg --verify ;;
+            post)    python scripts/post_instagram.py --midday $day_arg ;;
             *) echo "unknown mode $MODE"; exit 1 ;;
           esac
 
