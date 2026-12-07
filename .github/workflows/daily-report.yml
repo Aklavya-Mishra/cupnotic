@@ -3,11 +3,10 @@ name: Daily report
 # Every day around 20:00 IST: send a WhatsApp summary listing reels that are 7+ days old and
 # under 500 views (archive them in the app). The repo is public, so this job writes no CSV and
 # logs no numbers; run `python scripts/report.py --csv-only` locally for the full insights CSV.
-# GitHub cron is best-effort and can start late; for a report that is fine.
+# Triggered at 20:00 IST by cron-job.org (job "cupnotic daily report", POST workflow_dispatch
+# with inputs.mode=send). GitHub's own schedule started this up to 7.5 h late, so it was removed.
 
 on:
-  schedule:
-    - cron: "30 14 * * *"   # 14:30 UTC = 20:00 IST
   workflow_dispatch:
     inputs:
       mode:
