@@ -1,0 +1,42 @@
+name: Prune old runs
+
+# Keeps the newest KEEP completed runs of each workflow and deletes the rest (logs included).
+# Hourly because reply-comments runs every minute (~60 new runs/hour); GITHUB_TOKEN allows
+# ~1000 API calls/hour, so a daily prune could not keep up. Deletion is permanent.
+# Runs still queued or in progress (including this one) are never touched.
+
+on:
+  schedule:
+    - cron: "15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:
+  group: prune-runs
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete runs beyond the newest 100 per workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          KEEP: 100
+        run: |
+          deleted=0
+          for wf in $(gh api "repos/$REPO/actions/workflows" --jq '.workflows[].id'); do
+            # Collect every id first (API lists newest first), then delete: deleting while
+            # paginating would shift pages and skip runs.
+            ids=$(gh api --paginate "repos/$REPO/actions/workflows/$wf/runs?per_page=100" \
+              --jq '.workflow_runs[] | select(.status=="completed") | .id' | tail -n +$((KEEP+1)))
+            for id in $ids; do
+              if gh api -X DELETE "repos/$REPO/actions/runs/$id" --silent; then
+                deleted=$((deleted+1))
+              fi
+            done
+          done
+          echo "Deleted $deleted runs"
