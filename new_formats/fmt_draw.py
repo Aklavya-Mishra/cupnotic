@@ -1,7 +1,8 @@
 """Draw clip: a short slot-machine reveal of yesterday's lucky-draw winner, to go in front of the new reel.
 Reads a record from scripts/draw.py. No winner -> a "no correct answers" or "no eligible entries" card. The prize is flat: no rollover.
 Everything sits inside Instagram's safe zone (y 250-1500, clear of the right-hand buttons).
-usage: python fmt_draw.py clip DRAW.json
+usage: python fmt_draw.py clip DRAW.json [--show-name]   (names are partly hidden; --show-name shows the
+                                                         winner in full, only with their OK)
        python fmt_draw.py merge CLIP.mp4 REEL.mp4 OUT.mp4"""
 import sys, json, math, subprocess
 from pathlib import Path
@@ -15,9 +16,17 @@ VIS = 3                                 # rows visible above/below the centre
 
 def ease(g): return 1 - (1 - g) ** 4
 
-def clip(rec_path):
+def mask(u):
+    """Partly hidden username: leading/trailing . and _ kept, then first 3 + *** + last 3 of the rest."""
+    core = u.strip("._"); lead = u[:len(u) - len(u.lstrip("._"))]; trail = u[len(u.rstrip("._")):]
+    if not core: return u[:1] + "***"
+    k = 3 if len(core) >= 8 else (2 if len(core) >= 5 else 1)
+    return lead + core[:k] + "***" + (core[-k:] if len(core) > 2 * k else "") + trail
+
+def clip(rec_path, show_name=False):
     rec = json.loads(Path(rec_path).read_text(encoding="utf-8"))
     names, win, prize = rec["entrants"], rec["winner"], rec["prize"]
+    shown = lambda u: u if (show_name and u == win) else mask(u)   # only the winner, only with consent
     name = f"draw_{rec['date']}_{rec['reel']}"
     bg = np.zeros((H, W, 3), np.float32); bg[:] = (14, 12, 22)
     yy = np.arange(H)[:, None, None]; bg += np.exp(-((yy - CY) / 520) ** 2) * np.array((30, 18, 50), np.float32)
@@ -63,7 +72,7 @@ def clip(rec_path):
             col = GOLD if (centre and t >= SPIN1) else WHITE
             fade = 1 if centre else max(0, 1 - max(0, t - SPIN1) / .3)   # losers fade out after landing
             if fade > 0:
-                put_text(fr, "@" + strip[k], 540, y, 74 if centre else 60, col, stroke=4, alpha=(1 - d) ** 1.5 * fade)
+                put_text(fr, "@" + (shown(strip[k]) if t >= SPIN1 else mask(strip[k])), 540, y, 74 if centre else 60, col, stroke=4, alpha=(1 - d) ** 1.5 * fade)
         landed = t >= SPIN1
         bcol = GOLD if landed and int((t - SPIN1) * 8) % 2 == 0 else (150, 120, 220)
         cv2.rectangle(fr, (90, CY - ROW // 2 - 8), (990, CY + ROW // 2 + 8), bcol, 6, cv2.LINE_AA)
@@ -118,5 +127,5 @@ def merge(a, b, out):
 
 if __name__ == "__main__":
     a = sys.argv
-    if a[1] == "clip": clip(a[2])
+    if a[1] == "clip": clip(a[2], show_name="--show-name" in a[3:])
     elif a[1] == "merge": merge(a[2], a[3], a[4])

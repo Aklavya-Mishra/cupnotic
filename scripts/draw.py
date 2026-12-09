@@ -20,7 +20,8 @@ Locally these come from .env (copy .env.example).
   python scripts/draw.py pick --skip someuser      # winner did not follow: draw again without them
   python scripts/draw.py demo                      # fake entrants, to preview the clip
 Then render the clip and join it to the next reel:
-  python new_formats/fmt_draw.py clip draws/<record>.json
+  python new_formats/fmt_draw.py clip draws/<record>.json            # names partly hidden
+  python new_formats/fmt_draw.py clip draws/<record>.json --show-name   # winner in full, only with their OK
   python new_formats/fmt_draw.py merge <clip.mp4> <reel.mp4> <out.mp4>
 """
 import argparse
@@ -75,6 +76,8 @@ def save(rec):
     print(f"winner: @{rec['winner']}  ({len(rec['entrants'])} entrants, code {rec['code'][:8]})" if rec["winner"]
           else f"no winner: {rec.get('correct', 0)} correct, none eligible (prize stays ₹{rec['prize']}, no rollover)")
     print(f"saved {path}")
+    import draw_page  # noqa: E402  (local page of all draws, in gitignored draws/)
+    print(f"draw page: {draw_page.build()}")
 
 
 def previous_winner(reel_id):

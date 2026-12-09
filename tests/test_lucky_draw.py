@@ -144,5 +144,19 @@ class FollowerExport(unittest.TestCase):
             self.assertEqual(draw.read_followers(str(p)), {"amy", "bob"})
 
 
+
+class Masking(unittest.TestCase):
+    def test_page_and_clip_hide_names_the_same_way(self):
+        import ast
+        src = (Path(__file__).resolve().parent.parent / "new_formats" / "fmt_draw.py").read_text(encoding="utf-8")
+        fn = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "mask")
+        ns = {}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), "fmt_draw", "exec"), ns)
+        import draw_page
+        for u in ["___x_straw_berry_x___", "ruzoo87", "lucasrochabertoldo", "meera.k", "dev", "_", "ab"]:
+            self.assertEqual(ns["mask"](u), draw_page.mask(u))
+        self.assertEqual(draw_page.mask("lucasrochabertoldo"), "luc***ldo")
+
+
 if __name__ == "__main__":
     unittest.main()
