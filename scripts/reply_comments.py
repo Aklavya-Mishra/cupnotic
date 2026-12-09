@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 Reply to new comments on recent reels: "correct" or "nope" against the reel's answer.
+On lucky-draw reels (caption has "LUCKY DRAW") every answer gets the same neutral "locked in" reply.
 
 One Graph API call reads the account username plus the recent reels with their top-level comments
 and the usernames of each comment's replies. A comment already replied to by the account is
@@ -141,6 +142,14 @@ def fetch(ig_user, token, ver):
     return data["username"], media
 
 
+def draw_reels():
+    """Reel ids whose caption runs the lucky draw: the bot must not say right or wrong there."""
+    path = ROOT / "posts.json"
+    if not path.exists():
+        return set()
+    return {p["id"] for p in json.loads(path.read_text(encoding="utf-8")) if "LUCKY DRAW" in p.get("caption", "")}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
@@ -153,6 +162,7 @@ def main():
     ver = os.environ.get("GRAPH_API_VERSION", "v23.0")
     answers = json.loads(env["REPLY_ANSWERS"])
     by_media = media_index()
+    draws = draw_reels()
 
     me, media = fetch(env["IG_USER_ID"], env["IG_ACCESS_TOKEN"], ver)
     cutoff = datetime.now(timezone.utc) - timedelta(days=REPLY_DAYS)
@@ -174,13 +184,16 @@ def main():
             if any(r.get("username") == me for r in c.get("replies", {}).get("data", [])):
                 stats["already"] += 1
                 continue
-            todo.append((c, answer, m["id"]))
+            todo.append((c, answer, m["id"], by_media.get(m["id"]) in draws))
 
     todo.sort(key=lambda x: x[0].get("timestamp", ""))  # oldest first
-    done = {"correct": 0, "wrong": 0, "nudge": 0, "failed": 0}
-    for i, (c, answer, media_id) in enumerate(todo[:MAX_REPLIES]):
+    done = {"correct": 0, "wrong": 0, "nudge": 0, "locked": 0, "failed": 0}
+    for i, (c, answer, media_id, is_draw) in enumerate(todo[:MAX_REPLIES]):
         v = verdict(answer, c.get("text", ""))
-        message = f"@{c['username']} {pick(REPLIES[answer['kind']][v], used[media_id])}"
+        if is_draw and v != "nudge":  # lucky-draw reel: keep the answer secret until the draw
+            v = "locked"
+        lines = REPLIES[answer["kind"]].get(v) or REPLIES["puzzle"][v]
+        message = f"@{c['username']} {pick(lines, used[media_id])}"
         if args.dry_run:
             done[v] += 1
             continue
@@ -198,7 +211,7 @@ def main():
     print(f"{'DRY RUN ' if args.dry_run else ''}reels checked {stats['reels']} "
           f"(skipped without answer {stats['no_answer']}), already replied {stats['already']}, "
           f"replies {done}, left for next run {left}")
-    if done["failed"] and not sum(done[k] for k in ("correct", "wrong", "nudge")):
+    if done["failed"] and not sum(done[k] for k in ("correct", "wrong", "nudge", "locked")):
         sys.exit(1)
 
 

@@ -51,6 +51,17 @@ REPLIES = {
             "Almost had it! Give it another shot 🎯",
             "Not this time! The best players miss too. Try again 💪",
         ],
+        # lucky-draw reels: same reply for right and wrong, so nobody can copy a confirmed answer
+        "locked": [
+            "🔒 Answer locked in! The ₹20 winner is revealed in the next reel",
+            "🔒 Locked in! Good luck in tomorrow's ₹20 draw 🍀",
+            "Answer locked 🔒 Watch the next reel to see who wins ₹20!",
+            "🔒 Got your answer! Winner revealed in tomorrow's reel 👀",
+            "Locked in 🔒 Make sure you follow @cupnotic to stay in the draw!",
+            "🔒 Your answer is in! Was it right? Find out in the next reel 😏",
+            "Answer saved 🔒 Fingers crossed for the ₹20 draw 🤞",
+            "🔒 Locked! Only your FIRST comment counts, good luck 🍀",
+        ],
         "nudge": [
             "What's your guess? Drop it below 👇",
             "Take a guess! There's no wrong time to try 👀",

@@ -46,6 +46,11 @@ STATE_FILES = {"puzzle": ROOT / "posted.json", "merge": ROOT / "posted_merges.js
                "trial": ROOT / "posted_trials.json"}
 IST = timezone(timedelta(hours=5, minutes=30))
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from envfile import load_env  # noqa: E402
+
+load_env()
+
 LOW_VIEWS = int(os.environ.get("LOW_VIEWS", "500"))
 LOW_AGE_DAYS = float(os.environ.get("LOW_AGE_DAYS", "7"))
 MAX_PAGES = 40  # 40 x 50 = 2000 media, far above this account's size

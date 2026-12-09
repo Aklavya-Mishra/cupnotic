@@ -19,5 +19,8 @@ new_formats/out/
 # comment reply bot answers: stored as the REPLY_ANSWERS secret, never committed
 reply_answers.json
 
+# local secrets for draw.py / report.py (see .env.example)
+.env
+
 # lucky-draw records (hold usernames; repo is public)
 draws/
