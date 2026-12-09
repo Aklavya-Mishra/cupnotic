@@ -1,5 +1,5 @@
 """Draw clip: a short slot-machine reveal of yesterday's lucky-draw winner, to go in front of the new reel.
-Reads a record from scripts/draw.py. No correct answers -> a "prize rolls over" card instead.
+Reads a record from scripts/draw.py. No winner -> a "no correct answers" or "no eligible entries" card. The prize is flat: no rollover.
 Everything sits inside Instagram's safe zone (y 250-1500, clear of the right-hand buttons).
 usage: python fmt_draw.py clip DRAW.json
        python fmt_draw.py merge CLIP.mp4 REEL.mp4 OUT.mp4"""
@@ -38,11 +38,17 @@ def clip(rec_path):
         put_text(fr, "YESTERDAY'S DRAW", 540, 410, 92, WHITE, stroke=6, scale=min(1, .4 + t * 4))
         if not win:
             g = max(0, t - .4)
-            put_text(fr, "NO CORRECT ANSWERS!", 540, 820, 84, PINK, stroke=6, alpha=min(1, g * 3))
-            put_text(fr, f"TODAY'S PRIZE: ₹{prize * 2}", 540, 960, 100, GOLD, stroke=7, scale=min(1, .4 + max(0, g - .5) * 4))
-            put_text(fr, "Answer today's puzzle right to enter", 540, 1100, 58, WHITE, stroke=4, alpha=min(1, max(0, g - 1) * 3))
+            n_ok = rec.get("correct", 0)
+            if n_ok:  # people answered right but none qualified (did not follow)
+                put_text(fr, "NO ELIGIBLE ENTRIES", 540, 760, 84, PINK, stroke=6, alpha=min(1, g * 3))
+                put_text(fr, f"{n_ok} correct answer{'s' if n_ok > 1 else ''}, none following", 540, 860, 54, WHITE,
+                         stroke=4, alpha=min(1, g * 3))
+            else:
+                put_text(fr, "NO CORRECT ANSWERS", 540, 820, 84, PINK, stroke=6, alpha=min(1, g * 3))
+            put_text(fr, f"TODAY'S PRIZE: ₹{prize}", 540, 980, 100, GOLD, stroke=7, scale=min(1, .4 + max(0, g - .5) * 4))
+            put_text(fr, "Answer today's puzzle right to enter", 540, 1110, 58, WHITE, stroke=4, alpha=min(1, max(0, g - 1) * 3))
             wr.write(fr); continue
-        put_text(fr, f"{len(names)} CORRECT ANSWERS  •  ₹{prize}", 540, 500, 54, GOLD, "SemiBold Condensed", stroke=4)
+        put_text(fr, f"{len(names)} ENTR{'IES' if len(names) > 1 else 'Y'}  •  ₹{prize}", 540, 500, 54, GOLD, "SemiBold Condensed", stroke=4)
         # slot window
         g = min(1, max(0, (t - SPIN0) / (SPIN1 - SPIN0)))
         pos = ease(g) * n_rows_spun

@@ -71,7 +71,7 @@ def save(rec):
     path = DRAWS / f"{rec['date']}_{rec['reel']}.json"
     path.write_text(json.dumps(rec, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"winner: @{rec['winner']}  ({len(rec['entrants'])} entrants, code {rec['code'][:8]})" if rec["winner"]
-          else "no correct answers: prize rolls over")
+          else f"no winner: {rec.get('correct', 0)} correct, none eligible (prize stays ₹{rec['prize']}, no rollover)")
     print(f"saved {path}")
 
 
@@ -98,6 +98,7 @@ def pick(a):
         if u and u != me.lower() and u not in first and when <= cutoff:
             first[u] = c
     correct = sorted(u for u, c in first.items() if verdict(answer, c.get("text", "")) == "correct")
+    n_correct = len(correct)
     if a.followers:
         fol = read_followers(a.followers)
         not_following = [u for u in correct if u not in fol]
@@ -108,7 +109,7 @@ def pick(a):
     pool = [u for u in correct if u not in skipped]
     winner, code = winner_of(pool, rec_reel["id"]) if pool else (None, None)
     save(dict(date=datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d"), reel=rec_reel["id"],
-              prize=a.prize, cutoff=cutoff.isoformat(), commenters=len(first), entrants=pool,
+              prize=a.prize, cutoff=cutoff.isoformat(), commenters=len(first), correct=n_correct, entrants=pool,
               skipped=skipped, not_following=not_following, winner=winner, code=code))
 
 
@@ -116,7 +117,7 @@ def demo(a):
     names = ["chai.and.code", "riya_sharma21", "the_puzzle_guy", "meera.k", "arjun_plays", "sneha__", "vikas.3d",
              "pixel_pooja", "rahul.nair", "cupcake_kavya", "dev_on_duty", "ananya.draws"]
     w, code = winner_of(names, "demo_reel")
-    save(dict(date="demo", reel="demo_reel", prize=a.prize, cutoff=None, commenters=19, entrants=sorted(names),
+    save(dict(date="demo", reel="demo_reel", prize=a.prize, cutoff=None, commenters=19, correct=len(names), entrants=sorted(names),
               skipped=[], not_following=[], winner=w, code=code))
 
 
