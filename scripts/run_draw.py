@@ -3,19 +3,19 @@
 One-step daily lucky draw, run on this PC between the entry cutoff (~6:18 PM IST) and the 7:17 PM post:
 
   1. git pull, so posted.json knows the latest reel
-  2. get who follows: paste the list from Zorcha's "Followers (draw)" segment when asked
-     (Export Audience is paid; a recent export CSV in Downloads is still used if there is one)
-  3. run the draw on the latest daily reel (scripts/draw.py pick)
+  2. draw among everyone whose first comment on the latest daily reel is correct (scripts/draw.py pick)
+  3. ask "Does @winner follow @cupnotic? [y/n]": n leaves them out and draws again
+     (Zorcha's follow flag is unreliable and its export is paid, so only the winner is checked, by hand)
   4. render the clip (names partly hidden) and put it in front of the next queued reel
   5. commit + push that reel, so the 7:17 PM post carries the draw
   6. show a Windows notification and print what is left to do (pay, move Zorcha to the new reel)
 
 The untouched next reel is kept in draws/originals/, so running again (say with --skip) re-merges
-from the original instead of stacking two clips. Usernames stay on this PC: draws/ and zorcha*.csv
-are gitignored, the commit holds only the merged video, whose clip shows hidden names.
+from the original instead of stacking two clips. Usernames stay on this PC: draws/ is
+gitignored, the commit holds only the merged video, whose clip shows hidden names.
 
   python scripts/run_draw.py                        # the normal daily run (or double-click run_draw.bat)
-  python scripts/run_draw.py --followers PATH.csv   # use this export instead of searching for one
+  python scripts/run_draw.py --followers PATH.csv   # optional: filter by a Zorcha export first
   python scripts/run_draw.py --skip someuser        # leave someone out and draw again
   python scripts/run_draw.py --show-name            # winner's full name in the clip, only with their OK
   python scripts/run_draw.py --no-push              # merge locally, commit nothing
@@ -43,11 +43,6 @@ SIM = ROOT / "new_formats" / "out" / "sim"
 IST = timezone(timedelta(hours=5, minutes=30))
 POST_UTC = (13, 47)          # daily-reel.yml TARGET_UTC
 CUTOFF_HOURS = 23.0
-EXPORT_MAX_AGE_H = 6
-# Zorcha Audience, saved segment "Followers (draw)" = filter "Follows you" (free plan; Export needs a paid plan)
-FOLLOWERS_URL = ("https://zorcha.com/app/6b19215401bee29f439bd6d5/audience"
-                 "?segment_id=9b45bb9e-fd22-463e-9419-0d15b6b6c662")
-
 
 def git(*args, check=True):
     r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
@@ -89,35 +84,43 @@ def followers_csv(names):
     return path
 
 
-def paste_followers():
-    print(f"\nOpen Zorcha's follower list:\n  {FOLLOWERS_URL}\n"
-          "Press Ctrl+A then Ctrl+C on that page, right-click here to paste, then press Enter on an empty line\n"
-          "(or Ctrl+Z then Enter). An empty list means nobody who answered follows.\n")
-    lines = []
-    for line in sys.stdin:
-        if not line.strip() and lines:
-            break
-        lines.append(line)
-    names = parse_handles("".join(lines))
-    print(f"{len(names)} followers read" + (f": {', '.join('@' + n for n in names[:8])}"
-                                            + (" ..." if len(names) > 8 else "") if names else ""))
-    if not names and input("No followers pasted: draw with no eligible entries? [y/N] ").strip().lower() != "y":
-        sys.exit("stopped: run again and paste the list")
-    return followers_csv(names)
+def follower_file(given):
+    """Optional --followers: a Zorcha CSV export (paid plan) or a text list of usernames."""
+    p = Path(given)
+    if not p.exists():
+        sys.exit(f"{p} not found")
+    return p if is_zorcha_export(p) else followers_csv(parse_handles(p.read_text(encoding="utf-8")))
 
 
-def find_export(given):
-    """Follower list: --followers (Zorcha CSV export or pasted text), a recent CSV export
-    (paid Zorcha plan), or else paste it from the "Followers (draw)" segment."""
-    if given:
-        p = Path(given)
-        if not p.exists():
-            sys.exit(f"{p} not found")
-        return p if is_zorcha_export(p) else followers_csv(parse_handles(p.read_text(encoding="utf-8")))
-    newest = time.time() - EXPORT_MAX_AGE_H * 3600
-    found = [p for d in (Path.home() / "Downloads", ROOT) for p in d.glob("*.csv")
-             if p.stat().st_mtime >= newest and is_zorcha_export(p)]
-    return max(found, key=lambda p: p.stat().st_mtime) if found else paste_followers()
+def ask(question):
+    try:
+        return input(question).strip().lower()
+    except EOFError:
+        return None
+
+
+def draw_until_follower(reel_id, prize, skip, followers):
+    """Draw among everyone with a correct first answer, then ask whether the winner follows.
+    'n' leaves them out (recorded under skipped) and draws again; 'y' confirms. Zorcha's own
+    follow flag proved unreliable (2026-12-09), so the check is done by hand, winner only."""
+    skip = list(skip)
+    while True:
+        rec_path = draw.pick(argparse.Namespace(reel=reel_id, prize=prize, cutoff_hours=CUTOFF_HOURS,
+                                                followers=followers, skip=skip))
+        rec = json.loads(rec_path.read_text(encoding="utf-8"))
+        win = rec.get("winner")
+        if not win:
+            return rec_path
+        print(f"\nCheck in Instagram: @cupnotic -> Followers -> search \"{win}\"")
+        while (ans := ask(f"Does @{win} follow @cupnotic? [y/n] ")) not in ("y", "n"):
+            if ans is None:  # input closed
+                sys.exit("stopped before the follow check: nothing merged or pushed. Run again to continue.")
+        if ans == "y":
+            rec["follow_confirmed"] = True
+            rec_path.write_text(json.dumps(rec, indent=2, ensure_ascii=False), encoding="utf-8")
+            return rec_path
+        skip.append(win)
+        print(f"@{win} left out (not following). Drawing again...")
 
 
 def notify(title, text):
@@ -136,7 +139,7 @@ $app = '{{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}}\\WindowsPowerShell\\v1.0\\power
 
 def main():
     ap = argparse.ArgumentParser(description="daily lucky draw: draw, clip, merge, push")
-    ap.add_argument("--followers", help="Zorcha Audience export (default: newest one found)")
+    ap.add_argument("--followers", help="optional: Zorcha CSV export or text list; filters before the draw")
     ap.add_argument("--skip", nargs="*", default=[], help="usernames to leave out (forces a new draw)")
     ap.add_argument("--show-name", action="store_true", help="winner's full name in the clip (only with their OK)")
     ap.add_argument("--redo", action="store_true", help="draw again even if today's record exists")
@@ -176,11 +179,12 @@ def main():
         for f in old:
             if not a.test:
                 f.unlink()  # one record per reel, so "previous winner" stays right
-        export = find_export(a.followers)  # asked only when drawing anew
-        print(f"followers  {export}")
-        rec_path = draw.pick(argparse.Namespace(reel=reel["id"], prize=a.prize, cutoff_hours=CUTOFF_HOURS,
-                                                followers=str(export), skip=a.skip))
+        fol = str(follower_file(a.followers)) if a.followers else None
+        rec_path = draw_until_follower(reel["id"], a.prize, a.skip, fol)
     rec = json.loads(rec_path.read_text(encoding="utf-8"))
+    if rec.get("winner") and not rec.get("follow_confirmed"):  # an older record that skipped the check
+        rec_path = draw_until_follower(reel["id"], a.prize, rec.get("skipped", []), None)
+        rec = json.loads(rec_path.read_text(encoding="utf-8"))
 
     # 4. clip + merge, always from the untouched next reel
     args = [sys.executable, str(ROOT / "new_formats" / "fmt_draw.py"), "clip", str(rec_path)]
