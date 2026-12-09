@@ -3,7 +3,8 @@
 One-step daily lucky draw, run on this PC between the entry cutoff (~6:18 PM IST) and the 7:17 PM post:
 
   1. git pull, so posted.json knows the latest reel
-  2. find the Zorcha Audience export (newest CSV with a "Following you" column in Downloads or the repo)
+  2. get who follows: paste the list from Zorcha's "Followers (draw)" segment when asked
+     (Export Audience is paid; a recent export CSV in Downloads is still used if there is one)
   3. run the draw on the latest daily reel (scripts/draw.py pick)
   4. render the clip (names partly hidden) and put it in front of the next queued reel
   5. commit + push that reel, so the 7:17 PM post carries the draw
@@ -24,6 +25,7 @@ are gitignored, the commit holds only the merged video, whose clip shows hidden 
 import argparse
 import csv
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -42,6 +44,9 @@ IST = timezone(timedelta(hours=5, minutes=30))
 POST_UTC = (13, 47)          # daily-reel.yml TARGET_UTC
 CUTOFF_HOURS = 23.0
 EXPORT_MAX_AGE_H = 6
+# Zorcha Audience, saved segment "Followers (draw)" = filter "Follows you" (free plan; Export needs a paid plan)
+FOLLOWERS_URL = ("https://zorcha.com/app/6b19215401bee29f439bd6d5/audience"
+                 "?segment_id=9b45bb9e-fd22-463e-9419-0d15b6b6c662")
 
 
 def git(*args, check=True):
@@ -64,19 +69,55 @@ def is_zorcha_export(path):
     return any(h.strip().lower() == "following you" for h in header)
 
 
+def parse_handles(text):
+    """Usernames from text copied off Zorcha's Audience page (or one name per line).
+    If any @handle is present only those count, so menu text copied along is ignored."""
+    tagged = re.findall(r"@([A-Za-z0-9._]{1,30})", text)
+    names = tagged or [w for line in text.splitlines() for w in [line.strip().lstrip("@")]
+                       if re.fullmatch(r"[A-Za-z0-9._]{1,30}", w)]
+    return sorted({n.lower() for n in names} - {"cupnotic"})
+
+
+def followers_csv(names):
+    """Write names as a Zorcha-style CSV (gitignored draws/) for draw.py --followers."""
+    DRAWS.mkdir(exist_ok=True)
+    path = DRAWS / f"followers_{datetime.now(IST):%Y-%m-%d}.csv"
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["Username", "Following you"])
+        w.writerows([n, "Yes"] for n in names)
+    return path
+
+
+def paste_followers():
+    print(f"\nOpen Zorcha's follower list:\n  {FOLLOWERS_URL}\n"
+          "Press Ctrl+A then Ctrl+C on that page, right-click here to paste, then press Enter on an empty line\n"
+          "(or Ctrl+Z then Enter). An empty list means nobody who answered follows.\n")
+    lines = []
+    for line in sys.stdin:
+        if not line.strip() and lines:
+            break
+        lines.append(line)
+    names = parse_handles("".join(lines))
+    print(f"{len(names)} followers read" + (f": {', '.join('@' + n for n in names[:8])}"
+                                            + (" ..." if len(names) > 8 else "") if names else ""))
+    if not names and input("No followers pasted: draw with no eligible entries? [y/N] ").strip().lower() != "y":
+        sys.exit("stopped: run again and paste the list")
+    return followers_csv(names)
+
+
 def find_export(given):
+    """Follower list: --followers (Zorcha CSV export or pasted text), a recent CSV export
+    (paid Zorcha plan), or else paste it from the "Followers (draw)" segment."""
     if given:
         p = Path(given)
         if not p.exists():
             sys.exit(f"{p} not found")
-        return p
+        return p if is_zorcha_export(p) else followers_csv(parse_handles(p.read_text(encoding="utf-8")))
     newest = time.time() - EXPORT_MAX_AGE_H * 3600
     found = [p for d in (Path.home() / "Downloads", ROOT) for p in d.glob("*.csv")
              if p.stat().st_mtime >= newest and is_zorcha_export(p)]
-    if not found:
-        sys.exit(f"No Zorcha export from the last {EXPORT_MAX_AGE_H} h found in Downloads or the repo.\n"
-                 "In Zorcha: Audience -> Export Audience, then run this again.")
-    return max(found, key=lambda p: p.stat().st_mtime)
+    return max(found, key=lambda p: p.stat().st_mtime) if found else paste_followers()
 
 
 def notify(title, text):

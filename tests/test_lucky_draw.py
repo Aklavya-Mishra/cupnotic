@@ -158,5 +158,16 @@ class Masking(unittest.TestCase):
         self.assertEqual(draw_page.mask("lucasrochabertoldo"), "luc***ldo")
 
 
+class PastedFollowers(unittest.TestCase):
+    def test_handles_from_a_copied_audience_page(self):
+        import run_draw
+        page = "Cupnotic\nHome\nAudience\nFollowers (draw)\nExport Audience\nContact\n@\n@Amy.K\n9 Dec\n@\n@__bob__\n9 Dec\n"
+        self.assertEqual(run_draw.parse_handles(page), ["__bob__", "amy.k"])
+
+    def test_plain_list_and_own_account_dropped(self):
+        import run_draw
+        self.assertEqual(run_draw.parse_handles("amy\n\ncupnotic\nbob_1\nnot a name\n"), ["amy", "bob_1"])
+
+
 if __name__ == "__main__":
     unittest.main()
