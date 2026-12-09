@@ -145,8 +145,8 @@ def fetch(ig_user, token, ver):
 def draw_reels():
     """Reel ids whose caption runs the lucky draw: the bot must not say right or wrong there."""
     path = ROOT / "posts.json"
-    if not path.exists():
-        return set()
+    if not path.exists():  # without it every draw reel would get right/wrong replies
+        sys.exit("posts.json missing: cannot tell which reels run the lucky draw")
     return {p["id"] for p in json.loads(path.read_text(encoding="utf-8")) if "LUCKY DRAW" in p.get("caption", "")}
 
 

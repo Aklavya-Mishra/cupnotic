@@ -36,6 +36,7 @@ jobs:
           ref: main
           sparse-checkout: |
             scripts
+            posts.json
             posted.json
             posted_trials.json
             posted_merges.json
