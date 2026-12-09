@@ -83,7 +83,7 @@ def regular_jobs():
             a, b = P["speed"]
             P["speed"] = (round(a * (1 - 0.18 * ramp), 3), round(b * (1 - 0.18 * ramp), 3))
             P["shuffle"] = P["shuffle"] + round(3 * ramp)
-            P.update(title=titles[rnd], badge_text=f"LEVEL {level}  ·  {{moves}} MOVES", no_reveal=False,
+            P.update(title=titles[rnd], badge_text=f"LEVEL {level}  ·  {{moves}} MOVES", no_reveal=sg.NO_REVEAL,
                      r2=f"Follow for LEVEL {level + 1} tomorrow",
                      caption=f"{cap}\n\nLEVEL {level} 🧩 A new level every day at 7 PM IST, a little harder each time. Follow so you don't miss the next one 👀")
             name = re.sub(r"[^a-z0-9]+", "_", titles[rnd].lower()).strip("_")
@@ -163,7 +163,9 @@ if __name__ == "__main__":
     ap.add_argument("--part", default="1/1"); ap.add_argument("--out", default="batch3_out")
     ap.add_argument("--list", action="store_true"); ap.add_argument("--only", default=None, help="comma list of ids")
     ap.add_argument("--export", default=None, help="cupnotic_reels dir to move finished reels into")
+    ap.add_argument("--no-reveal", action="store_true", help="end on 'COMMENT YOUR ANSWER' instead of showing it (lucky draw)")
     a = ap.parse_args()
+    sg.NO_REVEAL = a.no_reveal
     J = regular_jobs() + trial_jobs()
     if a.export:
         export(a.out, a.export); raise SystemExit
