@@ -78,6 +78,7 @@ def save(rec):
     print(f"saved {path}")
     import draw_page  # noqa: E402  (local page of all draws, in gitignored draws/)
     print(f"draw page: {draw_page.build()}")
+    return path
 
 
 def previous_winner(reel_id):
@@ -129,7 +130,7 @@ def pick(a):
         pool.remove(held_out)
         print(f"previous winner @{held_out} left out (other entries exist)")
     winner, code = winner_of(pool, rec_reel["id"]) if pool else (None, None)
-    save(dict(date=datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d"), reel=rec_reel["id"],
+    return save(dict(date=datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d"), reel=rec_reel["id"],
               prize=a.prize, cutoff=cutoff.isoformat(), commenters=len(first), correct=n_correct, entrants=pool,
               skipped=skipped, not_following=not_following, previous_winner_left_out=held_out, winner=winner, code=code))
 
