@@ -55,12 +55,13 @@ def latest_daily():
 
 def read_followers(path):
     with open(path, newline="", encoding="utf-8-sig") as f:
-        rows = list(csv.DictReader(f))
-    col = next((c for c in rows[0] if "user" in c.lower() or "insta" in c.lower()), None) if rows else None
+        reader = csv.DictReader(f)
+        rows, header = list(reader), reader.fieldnames or []  # header read even when the export has no rows
+    col = next((c for c in header if "user" in c.lower() or "insta" in c.lower()), None)
     if not col:
         sys.exit(f"{path}: no username column found")
     # Zorcha's Audience export has a "Following you" column: keep only people who follow @cupnotic
-    fcol = next((c for c in rows[0] if c.strip().lower() == "following you"), None)
+    fcol = next((c for c in header if c.strip().lower() == "following you"), None)
     if fcol:
         rows = [r for r in rows if (r[fcol] or "").strip().lower() in FOLLOWING_YES]
     return {r[col].strip().lstrip("@").lower() for r in rows if r[col].strip()}

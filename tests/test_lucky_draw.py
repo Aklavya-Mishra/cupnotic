@@ -106,6 +106,12 @@ class FollowerExport(unittest.TestCase):
             p.write_text("Instagram Username,Following you\n@Amy,Yes\nbob,No\ncat,TRUE\ndan,\n", encoding="utf-8")
             self.assertEqual(draw.read_followers(str(p)), {"amy", "cat"})
 
+    def test_empty_export_means_no_followers(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "empty.csv"
+            p.write_text("Instagram Username,Email,Phone,Followers,Following you,Followed by you\n", encoding="utf-8")
+            self.assertEqual(draw.read_followers(str(p)), set())
+
     def test_plain_username_list(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "list.csv"
