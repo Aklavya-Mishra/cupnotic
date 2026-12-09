@@ -7,6 +7,7 @@ cutoff) gets one entry. The winner is fixed by the entrant list itself, so anyon
     winner = sorted_usernames[int(code, 16) % len]
 
 A winner who does not follow is skipped with --skip; the draw is then rerun without them.
+The previous draw's winner is left out automatically, unless they are the only eligible entry.
 Draw records hold usernames, so they live in draws/ (gitignored: the repo is public).
 Runs locally, never in GitHub Actions.
 
@@ -76,6 +77,16 @@ def save(rec):
     print(f"saved {path}")
 
 
+def previous_winner(reel_id):
+    """Winner of the latest real draw for a different reel (demo records ignored), or None."""
+    recs = []
+    for f in DRAWS.glob("*.json") if DRAWS.exists() else []:
+        r = json.loads(f.read_text(encoding="utf-8"))
+        if r.get("date") != "demo" and r.get("reel") != reel_id and r.get("winner"):
+            recs.append((r["date"], f.name, r["winner"]))
+    return max(recs)[2] if recs else None
+
+
 def pick(a):
     rec_reel = next((p for p in json.loads((ROOT / "posted.json").read_text(encoding="utf-8"))
                      if p["id"] == a.reel), None) if a.reel else latest_daily()
@@ -108,10 +119,16 @@ def pick(a):
         not_following = []
     skipped = sorted(set(s.lower().lstrip("@") for s in a.skip))
     pool = [u for u in correct if u not in skipped]
+    # rule: the previous draw's winner sits this one out, unless they are the only eligible entry
+    prev = previous_winner(rec_reel["id"])
+    held_out = prev if prev in pool and len(pool) > 1 else None
+    if held_out:
+        pool.remove(held_out)
+        print(f"previous winner @{held_out} left out (other entries exist)")
     winner, code = winner_of(pool, rec_reel["id"]) if pool else (None, None)
     save(dict(date=datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d"), reel=rec_reel["id"],
               prize=a.prize, cutoff=cutoff.isoformat(), commenters=len(first), correct=n_correct, entrants=pool,
-              skipped=skipped, not_following=not_following, winner=winner, code=code))
+              skipped=skipped, not_following=not_following, previous_winner_left_out=held_out, winner=winner, code=code))
 
 
 def demo(a):

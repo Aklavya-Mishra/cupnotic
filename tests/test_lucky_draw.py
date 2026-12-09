@@ -86,6 +86,31 @@ class DrawPick(unittest.TestCase):
         self.assertIn(saved["winner"], ("amy", "cat"))
 
 
+    def run_pick(self, root, comments, prev_winner):
+        posted = [{"id": "reel_2", "media_id": "m2", "posted_at": "2026-12-10T13:47:00+00:00"}]
+        (root / "posted.json").write_text(json.dumps(posted))
+        (root / "reply_answers.json").write_text(json.dumps({"reel_2": {"kind": "puzzle", "answer": ["2"]}}))
+        (root / "draws").mkdir()
+        (root / "draws" / "2026-12-10_reel_1.json").write_text(json.dumps(
+            {"date": "2026-12-10", "reel": "reel_1", "winner": prev_winner}))
+        saved = {}
+        with mock.patch.object(draw, "ROOT", root), mock.patch.object(draw, "DRAWS", root / "draws"),                 mock.patch.dict(os.environ, {"IG_USER_ID": "1", "IG_ACCESS_TOKEN": "t"}),                 mock.patch.object(draw, "fetch", return_value=("cupnotic", [media("m2", comments)])),                 mock.patch.object(draw, "save", side_effect=saved.update):
+            draw.pick(SimpleNamespace(reel="reel_2", cutoff_hours=23.0, followers=None, skip=[], prize=20))
+        return saved
+
+    def test_previous_winner_left_out_when_others_entered(self):
+        c = [comment("1", "amy", "2", "2026-12-10T14:00:00+0000"), comment("2", "bob", "2", "2026-12-10T14:01:00+0000")]
+        with tempfile.TemporaryDirectory() as d:
+            saved = self.run_pick(Path(d), c, "amy")
+        self.assertEqual((saved["entrants"], saved["winner"], saved["previous_winner_left_out"]), (["bob"], "bob", "amy"))
+
+    def test_previous_winner_can_win_when_alone(self):
+        c = [comment("1", "amy", "2", "2026-12-10T14:00:00+0000")]
+        with tempfile.TemporaryDirectory() as d:
+            saved = self.run_pick(Path(d), c, "amy")
+        self.assertEqual((saved["winner"], saved["previous_winner_left_out"]), ("amy", None))
+
+
 class EnvFile(unittest.TestCase):
     def test_loads_without_overriding(self):
         with tempfile.TemporaryDirectory() as d:
