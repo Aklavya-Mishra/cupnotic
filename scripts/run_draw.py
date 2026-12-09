@@ -165,8 +165,7 @@ def main():
               "If the push lands late, the plain reel posts without the draw.")
 
     # 2-3. draw (reuse today's record unless asked to draw again)
-    export = find_export(a.followers)
-    print(f"draw reel  {reel['id']}\nnext reel  {nxt['id']}\nfollowers  {export}")
+    print(f"draw reel  {reel['id']}\nnext reel  {nxt['id']}")
     old = sorted(f for f in DRAWS.glob(f"*_{reel['id']}.json") if not f.name.startswith("demo")) if DRAWS.exists() else []
     if old and a.test:
         sys.exit(f"{old[-1].name} is a real draw record: --test would overwrite it. Pick another --reel.")
@@ -177,6 +176,8 @@ def main():
         for f in old:
             if not a.test:
                 f.unlink()  # one record per reel, so "previous winner" stays right
+        export = find_export(a.followers)  # asked only when drawing anew
+        print(f"followers  {export}")
         rec_path = draw.pick(argparse.Namespace(reel=reel["id"], prize=a.prize, cutoff_hours=CUTOFF_HOURS,
                                                 followers=str(export), skip=a.skip))
     rec = json.loads(rec_path.read_text(encoding="utf-8"))
