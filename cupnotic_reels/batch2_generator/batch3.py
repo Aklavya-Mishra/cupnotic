@@ -24,6 +24,7 @@ import batch50
 
 FIRST_LEVEL = 15          # 14 reels are already on the profile
 REGULAR_ID, TRIAL_ID = 300, 400
+DRAW_LINE = "Right answers enter today's ₹20 draw"  # end-card line on no-reveal daily reels
 
 # base preset, overrides, four titles (one per round), caption line
 RECIPES = [
@@ -84,7 +85,7 @@ def regular_jobs():
             P["speed"] = (round(a * (1 - 0.18 * ramp), 3), round(b * (1 - 0.18 * ramp), 3))
             P["shuffle"] = P["shuffle"] + round(3 * ramp)
             P.update(title=titles[rnd], badge_text=f"LEVEL {level}  ·  {{moves}} MOVES", no_reveal=sg.NO_REVEAL,
-                     r2=f"Follow for LEVEL {level + 1} tomorrow",
+                     r2=f"Follow for LEVEL {level + 1} tomorrow", r2_nr=DRAW_LINE,
                      caption=f"{cap}\n\nLEVEL {level} 🧩 A new level every day at 7 PM IST, a little harder each time. Follow so you don't miss the next one 👀")
             name = re.sub(r"[^a-z0-9]+", "_", titles[rnd].lower()).strip("_")
             jobs.append(dict(kind="classic", preset=P, name=name, title=titles[rnd], id=f"{name}_{REGULAR_ID + i}"))

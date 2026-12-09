@@ -749,7 +749,11 @@ def make_video(name, handle, out_dir, seed, crf=20):
     q1 = fit_text(q_text, FONT_BOLD, 72, th["ink"], shadow=sh_on)
     q2 = fit_text(P.get("q2") or "Comment the number" + ("s" if len(numbers) > 1 else ""), FONT_SEMI, 42, th["sub"], maxw=960, shadow=sh_on)
     r1 = fit_text(r_text, FONT_BOLD, 76, th["accent"], shadow=sh_on)
-    r2 = fit_text(rng.choice(END_LINES) if no_reveal else P.get("r2") or rng.choice(FOLLOW_LINES), FONT_SEMI, 42, th["sub"], maxw=960, shadow=sh_on)
+    if no_reveal:  # draw the random line even when overridden, so later random picks stay the same
+        end_line = rng.choice(END_LINES); r2_txt = P.get("r2_nr") or end_line
+    else:
+        r2_txt = P.get("r2") or rng.choice(FOLLOW_LINES)
+    r2 = fit_text(r2_txt, FONT_SEMI, 42, th["sub"], maxw=960, shadow=sh_on)
     pills = {}
     def pill(txt, on):
         if (txt, on) not in pills:
