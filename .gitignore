@@ -24,3 +24,6 @@ reply_answers.json
 
 # lucky-draw records (hold usernames; repo is public)
 draws/
+
+# private growth/monetization plans (repo is public)
+monetization.md
