@@ -15,7 +15,7 @@ Locally these come from .env (copy .env.example).
 
   python scripts/draw.py pick                      # latest daily reel, prize 20
   python scripts/draw.py pick --reel gold_rush_307 --prize 20 --cutoff-hours 23
-  python scripts/draw.py pick --followers superprofile.csv   # only usernames in this export count
+  python scripts/draw.py pick --followers zorcha_audience.csv   # Zorcha export: only "Following you" rows count
   python scripts/draw.py pick --skip someuser      # winner did not follow: draw again without them
   python scripts/draw.py demo                      # fake entrants, to preview the clip
 Then render the clip and join it to the next reel:
@@ -39,6 +39,7 @@ load_env()
 
 ROOT = Path(__file__).resolve().parent.parent
 DRAWS = ROOT / "draws"
+FOLLOWING_YES = {"yes", "true", "1", "y", "following", "✓", "✔", "✅"}
 
 
 def winner_of(entrants, reel_id):
@@ -58,6 +59,10 @@ def read_followers(path):
     col = next((c for c in rows[0] if "user" in c.lower() or "insta" in c.lower()), None) if rows else None
     if not col:
         sys.exit(f"{path}: no username column found")
+    # Zorcha's Audience export has a "Following you" column: keep only people who follow @cupnotic
+    fcol = next((c for c in rows[0] if c.strip().lower() == "following you"), None)
+    if fcol:
+        rows = [r for r in rows if (r[fcol] or "").strip().lower() in FOLLOWING_YES]
     return {r[col].strip().lstrip("@").lower() for r in rows if r[col].strip()}
 
 
@@ -121,7 +126,7 @@ if __name__ == "__main__":
     ap.add_argument("--reel", help="reel id from posted.json (default: latest daily reel)")
     ap.add_argument("--prize", type=int, default=20)
     ap.add_argument("--cutoff-hours", type=float, default=23.0, help="entries close this long after posting")
-    ap.add_argument("--followers", help="SuperProfile export (CSV with a username column)")
+    ap.add_argument("--followers", help="Zorcha Audience export (CSV); rows not marked \"Following you\" are dropped")
     ap.add_argument("--skip", nargs="*", default=[], help="usernames to leave out (did not follow)")
     a = ap.parse_args()
     {"pick": pick, "demo": demo}[a.cmd](a)

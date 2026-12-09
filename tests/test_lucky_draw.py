@@ -99,5 +99,19 @@ class EnvFile(unittest.TestCase):
                 self.assertNotIn("C_X", os.environ)
 
 
+class FollowerExport(unittest.TestCase):
+    def test_zorcha_following_column(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "aud.csv"
+            p.write_text("Instagram Username,Following you\n@Amy,Yes\nbob,No\ncat,TRUE\ndan,\n", encoding="utf-8")
+            self.assertEqual(draw.read_followers(str(p)), {"amy", "cat"})
+
+    def test_plain_username_list(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "list.csv"
+            p.write_text("username\namy\nbob\n", encoding="utf-8")
+            self.assertEqual(draw.read_followers(str(p)), {"amy", "bob"})
+
+
 if __name__ == "__main__":
     unittest.main()
