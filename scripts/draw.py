@@ -33,6 +33,11 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+# Messages carry the rupee sign; a Windows console (cp1252) cannot print it and would crash.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from envfile import load_env  # noqa: E402
 from reply_comments import fetch, media_index, verdict  # noqa: E402
