@@ -15,7 +15,8 @@ Env:
   MEDIA_BASE_URL     public base URL where repo files are reachable (cover_url is built from it)
   GRAPH_API_VERSION  default v23.0
 
-  python scripts/post_instagram.py            # post next reel
+  python scripts/post_instagram.py            # post next reel; once posts.json is used up, the
+                                              # midday queues take turns in this same slot
   python scripts/post_instagram.py --dry-run  # show what would be posted
   python scripts/post_instagram.py --verify   # full rehearsal, stops before publish
   python scripts/post_instagram.py --merge    # post next merge reel from merges.json
@@ -78,6 +79,17 @@ def next_post(queue_path, state_path):
     return next((p for p in queue if p["id"] not in done), None), len(queue) - len(done)
 
 
+def next_daily_fallback():
+    """Queue kind for the daily slot once posts.json is used up, or None if all are empty.
+    The non-empty queue that posted longest ago goes next, so merge, race and survive take turns."""
+    waiting = []
+    for kind, (queue_path, state_path) in MIDDAY.items():
+        if next_post(queue_path, state_path)[0]:
+            state = load(state_path, [])
+            waiting.append((state[-1]["posted_at"] if state else "", kind))
+    return min(waiting)[1] if waiting else None
+
+
 UPLOAD_ATTEMPTS = 3
 
 
@@ -93,9 +105,11 @@ def check(resp):
 
 def hours_since_last_post(ig_user, token, ver):
     """Hours since the newest regular post on the account (any source, incl. manual), or None.
-    Trial and midday reels we posted are ignored, so they never block the daily reel."""
+    Trial reels and reels from the 12:30 slot are ignored, so they never block the daily reel.
+    Midday reels posted in the daily slot do count: they are that day's daily reel."""
     states = [TRIAL_STATE] + [st for _, st in MIDDAY.values()]
-    ignored = {e.get("media_id") for path in states for e in load(path, [])}
+    ignored = {e.get("media_id") for path in states for e in load(path, [])
+               if e.get("slot") != "daily"}
     data = check(requests.get(f"https://graph.facebook.com/{ver}/{ig_user}/media", params={
         "fields": "id,timestamp", "limit": 25, "access_token": token}, timeout=30)).get("data", [])
     data = [d for d in data if d["id"] not in ignored]
@@ -244,6 +258,14 @@ def main():
         sys.exit(f"TRIAL_GRADUATION must be SS_PERFORMANCE or MANUAL, got {trial}")
 
     post, remaining = next_post(queue_path, state_path)
+    daily_fallback = False
+    if not post and not kind and not args.trial:
+        kind = next_daily_fallback()
+        if kind:
+            daily_fallback = True
+            queue_path, state_path = MIDDAY[kind]
+            post, remaining = next_post(queue_path, state_path)
+            print(f"daily queue empty: posting a {kind} reel in the daily slot")
     if not post and kind:
         print(f"{kind} queue empty: nothing to post")
         return
@@ -265,7 +287,7 @@ def main():
     if not args.force:
         if trial:
             gap, limit, what = hours_since_recorded(TRIAL_STATE), MIN_TRIAL_GAP_HOURS, "last trial reel"
-        elif kind:
+        elif kind and not daily_fallback:
             # every midday queue counts: one midday reel a day, whatever its kind
             gaps = [g for g in (hours_since_recorded(st) for _, st in MIDDAY.values()) if g is not None]
             gap, limit, what = (min(gaps) if gaps else None), MIN_MERGE_GAP_HOURS, "last midday reel"
@@ -290,6 +312,8 @@ def main():
              "posted_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     if trial:
         entry["trial"] = trial
+    if daily_fallback:
+        entry["slot"] = "daily"  # makes the 12h gap check count it, so late triggers cannot double post
     state.append(entry)
     state_path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
     prune_posted(queue_path, state_path)
